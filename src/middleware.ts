@@ -10,6 +10,22 @@ function safeDecode(v: string): string {
 }
 
 export function middleware(req: NextRequest) {
+  const pathname = req.nextUrl.pathname;
+
+  // Strict Program Scope Enforcement: Canonical routing to RN and LPN only
+  if (pathname.startsWith("/web/nclex-rn") || pathname.startsWith("/web/ati-teas")) {
+    const newPath = pathname.replace(/^\/web\/(?:nclex-rn|ati-teas)/, "/web/rn-nursing");
+    const url = req.nextUrl.clone();
+    url.pathname = newPath;
+    return NextResponse.redirect(url, 307);
+  }
+  if (pathname.startsWith("/web/nclex-pn") || pathname.startsWith("/web/hesi-a2")) {
+    const newPath = pathname.replace(/^\/web\/(?:nclex-pn|hesi-a2)/, "/web/lpn-nursing");
+    const url = req.nextUrl.clone();
+    url.pathname = newPath;
+    return NextResponse.redirect(url, 307);
+  }
+
   const h = new Headers(req.headers);
 
   const ip =

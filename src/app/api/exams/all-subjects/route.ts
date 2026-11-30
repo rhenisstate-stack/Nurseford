@@ -237,7 +237,8 @@ export async function GET(req: NextRequest) {
       for (const sub of subjectsList) {
         const subId = String(sub.guidId || sub.id || "");
         const subName = (sub.name || "")
-          .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+          .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+          .replace(/exemplify/gi, "Examplify")
           .replace(/rhenis\s*/gi, "")
           .trim();
         if (!subName) continue;

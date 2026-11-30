@@ -212,7 +212,9 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
           if (!rawName) return;
           if (!isAllowedNursingCourse(c, "all")) return;
 
-          const name = rawName.replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify");
+          const name = rawName
+            .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+            .replace(/exemplify/gi, "Examplify");
           cSet.add(name);
 
           const isLpn =

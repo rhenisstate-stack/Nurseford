@@ -198,13 +198,13 @@ export default function RecoveryPasswordPage() {
         setError('')
         setSuccess('')
 
-        if (password !== confirmPassword) {
-            setError('Passwords do not match!')
+        if (!password) {
+            setError('Please enter a password.')
             return
         }
 
-        if (!passwordRequirements.length) {
-            setError('Password must be at least 6 characters.')
+        if (password !== confirmPassword) {
+            setError('Passwords do not match!')
             return
         }
 
@@ -426,33 +426,16 @@ export default function RecoveryPasswordPage() {
                                                 {showPassword ? <FaEyeSlash /> : <FaEye />}
                                             </button>
                                         </div>
-
-                                        {password && (
-                                            <ul className="mt-2 text-xs space-y-1">
-                                                <li className={passwordRequirements.length ? 'text-green-500' : 'text-gray-500'}>
-                                                    {passwordRequirements.length ? '✓' : '•'} At least 6 characters
-                                                </li>
-                                                <li className={passwordRequirements.uppercase ? 'text-green-500' : 'text-gray-500'}>
-                                                    {passwordRequirements.uppercase ? '✓' : '•'} One uppercase letter (optional)
-                                                </li>
-                                                <li className={passwordRequirements.number ? 'text-green-500' : 'text-gray-500'}>
-                                                    {passwordRequirements.number ? '✓' : '•'} One number (optional)
-                                                </li>
-                                                <li className={passwordRequirements.specialChar ? 'text-green-500' : 'text-gray-500'}>
-                                                    {passwordRequirements.specialChar ? '✓' : '•'} One special character (optional)
-                                                </li>
-                                            </ul>
-                                        )}
                                     </div>
 
-                                    {passwordRequirements.length && (
+                                    {password.length > 0 && (
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
                                             <div className="relative">
                                                 <input
                                                     type={showConfirmPassword ? 'text' : 'password'}
                                                     required
-                                                    maxLength={24}
+                                                    maxLength={128}
                                                     value={confirmPassword}
                                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                                     className={`w-full border ${password && confirmPassword && password !== confirmPassword

@@ -110,13 +110,13 @@ export default function SampleQuestionsClient({
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
-            href="/dashboards/rn-nursing"
+            href="/subjects?track=rn"
             className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-sm px-5 py-2.5 shadow-sm transition"
           >
             Start RN Practice
           </Link>
           <Link
-            href="/dashboards/lpn-nursing"
+            href="/subjects?track=lpn"
             className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm px-5 py-2.5 shadow-sm transition"
           >
             Start LPN Practice

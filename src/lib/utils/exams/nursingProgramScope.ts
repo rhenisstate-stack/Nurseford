@@ -40,13 +40,9 @@ export interface ResultScopeShape {
 }
 
 const EXCLUDED_SEGMENTS = new Set([
-  "ATI",
   "ATI_TEAS",
-  "HESI",
+  "TEAS",
   "HESI_A2",
-  "NCLEX",
-  "NCLEX_RN",
-  "NCLEX_PN",
   "CNA",
   "GED",
   "PRE_NURSING",
@@ -56,13 +52,13 @@ const EXCLUDED_SEGMENTS = new Set([
 ]);
 
 const EXCLUDED_NAME_RE =
-  /\b(?:nclex|nclex[\s\-]*rn|nclex[\s\-]*pn|hesi|hesi[\s\-]*a2|teas|ati|ati[\s\-]*teas|accuplacer|ged|cna|pre[-\s]*nursing|certification|explicit\s+dynamic)\b/i;
+  /\b(?:ati[\s\-]*teas|teas[\s\-]*7|teas|hesi[\s\-]*a2|accuplacer|ged|cna|pre[-\s]*nursing|certification|explicit\s+dynamic)\b/i;
 
 const RN_NURSING_OR_EXIT_RE =
-  /^(?:RN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?RN|.*\bRN\b.*\bExit\b)$/i;
+  /^(?:RN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?RN|.*\bRN\b.*\bExit\b|.*NCLEX[\s\-]*RN.*)$/i;
 
 const LPN_NURSING_OR_EXIT_RE =
-  /^(?:LPN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?(?:LPN|PN)|.*\b(?:LPN|PN)\b.*\bExit\b)$/i;
+  /^(?:LPN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?(?:LPN|PN)|.*\b(?:LPN|PN)\b.*\bExit\b|.*NCLEX[\s\-]*PN.*)$/i;
 
 const GENERIC_EXIT_RE = /\bExit\s*Exams?(?:\s*GROUP)?\b/i;
 
@@ -86,23 +82,21 @@ export function isAllowedNursingProgram(
   if (label && EXCLUDED_NAME_RE.test(label)) return false;
 
   const isRn =
-    (seg === "RN_NURSING" ||
-      seg === "RN_EXIT" ||
-      RN_NURSING_OR_EXIT_RE.test(label)) &&
-    !/\bnclex\b/i.test(label) &&
-    !/\bhesi\b/i.test(label) &&
-    !/\bati\b/i.test(label);
+    seg === "RN_NURSING" ||
+    seg === "RN_EXIT" ||
+    seg === "NCLEX_RN" ||
+    RN_NURSING_OR_EXIT_RE.test(label) ||
+    /\b(?:rn|nclex[\s\-]*rn)\b/i.test(label);
 
   const isLpn =
-    (seg === "LPN_NURSING" ||
-      seg === "LPN_EXIT" ||
-      LPN_NURSING_OR_EXIT_RE.test(label)) &&
-    !/\bnclex\b/i.test(label) &&
-    !/\bhesi\b/i.test(label) &&
-    !/\bati\b/i.test(label);
+    seg === "LPN_NURSING" ||
+    seg === "LPN_EXIT" ||
+    seg === "NCLEX_PN" ||
+    LPN_NURSING_OR_EXIT_RE.test(label) ||
+    /\b(?:lpn|pn|nclex[\s\-]*pn)\b/i.test(label);
 
-  if (scope === "rn-nursing") return isRn;
-  if (scope === "lpn-nursing") return isLpn;
+  if (scope === "rn-nursing") return isRn && !isLpn;
+  if (scope === "lpn-nursing") return isLpn && !isRn;
 
   return isRn || isLpn || GENERIC_EXIT_RE.test(label);
 }
@@ -119,10 +113,14 @@ export function isAllowedNursingAssessment(
   }
   const label = (item.name ?? "").trim();
   if (!label || EXCLUDED_NAME_RE.test(label)) return false;
-  const isRn = RN_NURSING_OR_EXIT_RE.test(label) && !/\b(?:nclex|hesi|ati|teas)\b/i.test(label);
-  const isLpn = LPN_NURSING_OR_EXIT_RE.test(label) && !/\b(?:nclex|hesi|ati|teas)\b/i.test(label);
-  if (scope === "rn-nursing") return isRn;
-  if (scope === "lpn-nursing") return isLpn;
+  const isRn =
+    RN_NURSING_OR_EXIT_RE.test(label) ||
+    /\b(?:rn|nclex[\s\-]*rn)\b/i.test(label);
+  const isLpn =
+    LPN_NURSING_OR_EXIT_RE.test(label) ||
+    /\b(?:lpn|pn|nclex[\s\-]*pn)\b/i.test(label);
+  if (scope === "rn-nursing") return isRn && !isLpn;
+  if (scope === "lpn-nursing") return isLpn && !isRn;
   return isRn || isLpn || GENERIC_EXIT_RE.test(label);
 }
 
@@ -158,8 +156,10 @@ export function isAllowedNursingCourse(
   if (
     seg === "RN_NURSING" ||
     seg === "RN_EXIT" ||
+    seg === "NCLEX_RN" ||
     seg === "LPN_NURSING" ||
-    seg === "LPN_EXIT"
+    seg === "LPN_EXIT" ||
+    seg === "NCLEX_PN"
   ) {
     return isAllowedNursingProgram({ segment: seg }, scope);
   }
@@ -167,11 +167,11 @@ export function isAllowedNursingCourse(
   const combinedTitle = normalizedSeg ? `${title} ${normalizedSeg}`.trim() : title;
 
   const isRnCourse =
-    /\b(?:rn|grn)\b|\b(?:rhenis|rhemplify|rhemify|exemplify|exit)[^a-z0-9]*.*\brn\b|rhenis\s+general\s+exams/i.test(
+    /\b(?:rn|grn|nclex[\s\-]*rn)\b|\b(?:rhenis|rhemplify|rhemify|examplify|exemplify|exit)[^a-z0-9]*.*\brn\b|rhenis\s+general\s+exams/i.test(
       combinedTitle
     );
   const isLpnCourse =
-    /\b(?:lpn|pn)\b|kap[\s\-]*lan\s+exams/i.test(combinedTitle);
+    /\b(?:lpn|pn|nclex[\s\-]*pn)\b|kap[\s\-]*lan\s+exams/i.test(combinedTitle);
   const isExitCourse = /\bexit\b/i.test(combinedTitle);
 
   if (scope === "rn-nursing") return isRnCourse && !isLpnCourse;
@@ -221,4 +221,77 @@ export function inferNursingPanelFromText(
     return "rn-nursing";
   }
   return fallback === "lpn-nursing" ? "lpn-nursing" : "rn-nursing";
+}
+
+export function isAllowedNursingExamSession(
+  exam: {
+    title?: string | null;
+    subjectName?: string | null;
+    assessmentName?: string | null;
+    courseName?: string | null;
+    segment?: string | null;
+  } | null | undefined,
+  scope: NursingProgramScope = "all"
+): { allowed: boolean; reason?: string } {
+  if (!exam) return { allowed: false, reason: "No exam data available." };
+
+  const title = (exam.title ?? "").trim();
+  const subject = (exam.subjectName ?? "").trim();
+  const assessment = (exam.assessmentName ?? "").trim();
+  const course = (exam.courseName ?? "").trim();
+  const seg = (exam.segment ?? "").toUpperCase().trim();
+
+  // Block any explicitly excluded program segments or names (e.g. NCLEX, ATI, HESI, CNA, GED)
+  for (const text of [title, subject, assessment, course, seg]) {
+    if (text) {
+      if (EXCLUDED_SEGMENTS.has(text.toUpperCase())) {
+        return {
+          allowed: false,
+          reason: "Access Restricted: This exam is outside the RN Nursing and LPN Nursing scope.",
+        };
+      }
+      if (EXCLUDED_NAME_RE.test(text)) {
+        return {
+          allowed: false,
+          reason: "Access Restricted: This exam is outside the RN Nursing and LPN Nursing scope.",
+        };
+      }
+    }
+  }
+
+  const allText = `${title} ${subject} ${assessment} ${course} ${seg}`.toLowerCase();
+
+  const isLpn =
+    seg === "LPN_NURSING" ||
+    seg === "LPN_EXIT" ||
+    seg === "NCLEX_PN" ||
+    /\b(?:lpn|pn|lpn-nursing|lpn nursing|lpn-exit|nclex[\s\-]*pn|kap-lan)\b/i.test(allText);
+
+  const isRn =
+    seg === "RN_NURSING" ||
+    seg === "RN_EXIT" ||
+    seg === "NCLEX_RN" ||
+    /\b(?:rn|rn-nursing|rn nursing|rn-exit|nclex[\s\-]*rn)\b/i.test(allText);
+
+  if (scope === "rn-nursing") {
+    if (isLpn && !isRn) {
+      return {
+        allowed: false,
+        reason: "Access Restricted: This is an LPN Nursing exam and cannot be loaded in the RN runner.",
+      };
+    }
+    return { allowed: true };
+  }
+
+  if (scope === "lpn-nursing") {
+    if (isRn && !isLpn) {
+      return {
+        allowed: false,
+        reason: "Access Restricted: This is an RN Nursing exam and cannot be loaded in the LPN runner.",
+      };
+    }
+    return { allowed: true };
+  }
+
+  return { allowed: true };
 }

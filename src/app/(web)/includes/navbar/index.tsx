@@ -10,6 +10,7 @@ import ThemeModeToggle from '@/components/common/theme/ThemeModeToggle';
 import { useCurrentSystemUser } from '@/lib/hooks/users/account/current/useCurrentSystemUser';
 import UserAccountDropdown from '@/components/common/user/UserAccountDropdown';
 import HeedMessageBell from './HeedMessageBell';
+import NavbarSubscriptionTag from '@/components/common/navbar/NavbarSubscriptionTag';
 import { useLeftSidebar } from '@/lib/contexts/panel/layout/includes/sidebar/LeftSidebarContext';
 
 const nursingSchoolLinks = [
@@ -62,12 +63,12 @@ const exitExamLinks = [
   {
     label: 'RN Exit Exams',
     description: 'Registered Nurse exit exam simulations',
-    href: '/dashboards/rn-nursing',
+    href: '/dashboards/rn-nursing?track=exit',
   },
   {
     label: 'LPN Exit Exams',
     description: 'Practical Nurse exit exam simulations',
-    href: '/dashboards/lpn-nursing',
+    href: '/dashboards/lpn-nursing?track=exit',
   },
 ];
 
@@ -349,15 +350,8 @@ export default function Navbar() {
             <ThemeModeToggle />
           </div>
 
-          {/* Subscription Button */}
-          <Link
-            href="/dashboards/rn-nursing/vista/subscriptions/items"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs xl:text-sm font-bold bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-[#2FD9C4] border border-teal-500/50 hover:bg-teal-100 dark:hover:bg-teal-900/60 shadow-2xs transition-all duration-150 active:scale-[0.98] shrink-0"
-            title="Subscription Packages"
-          >
-            <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-[#2FD9C4]" />
-            <span>Subscription</span>
-          </Link>
+          {/* Subscription Status Tag (Active when subscribed, Upgrade when unsubscribed / logged in - Hidden on homepage) */}
+          {!isHomePage && <NavbarSubscriptionTag signedIn={signedIn} />}
 
           {!loading && signedIn && (
             <div className="shrink-0">
@@ -372,14 +366,6 @@ export default function Navbar() {
               <div className="shrink-0">
                 <UserAccountDropdown currentDashboard="rn-nursing" />
               </div>
-              <Link
-                href="/dashboards/rn-nursing"
-                className={`px-3 xl:px-4 py-2 rounded-lg text-xs xl:text-sm font-semibold bg-[#0A2540] hover:bg-[#071829] dark:bg-[#1E3A8A] dark:hover:bg-[#1d4ed8] text-white transition-all duration-200 shadow-2xs active:scale-[0.98] shrink-0 whitespace-nowrap ${
-                  isHomePage ? "hidden" : ""
-                }`}
-              >
-                Dashboard
-              </Link>
             </div>
           ) : (
             <div className="flex items-center gap-2 xl:gap-3 shrink-0">
@@ -488,30 +474,18 @@ export default function Navbar() {
           </div>
 
           <div className="flex flex-col gap-2.5 pt-4 border-t border-border mt-3">
-            <Link
-              href="/dashboards/rn-nursing/vista/subscriptions/items"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-[#2FD9C4] border border-teal-500/50 text-center shadow-2xs transition-all duration-200 active:scale-[0.98]"
-            >
-              <CreditCard className="w-4 h-4 text-teal-600 dark:text-[#2FD9C4]" />
-              <span>Subscription Packages</span>
-            </Link>
+            {!isHomePage && (
+              <NavbarSubscriptionTag
+                signedIn={signedIn}
+                mobile
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
             {!loading &&
               (signedIn ? (
-                <>
-                  <div className="flex justify-center py-1">
-                    <UserAccountDropdown currentDashboard="rn-nursing" align="center" hideAvatar />
-                  </div>
-                  <Link
-                    href="/dashboards/rn-nursing"
-                    onClick={() => setMobileOpen(false)}
-                    className={`px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#0A2540] dark:bg-[#1E3A8A] text-white text-center shadow-2xs transition-all duration-200 active:scale-[0.98] ${
-                      isHomePage ? "hidden" : ""
-                    }`}
-                  >
-                    Dashboard
-                  </Link>
-                </>
+                <div className="flex justify-center py-1">
+                  <UserAccountDropdown currentDashboard="rn-nursing" align="center" hideAvatar />
+                </div>
               ) : (
                 <>
                   <Link

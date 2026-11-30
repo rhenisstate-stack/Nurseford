@@ -9,7 +9,7 @@ const features = [
     title: "Fundamentals of Nursing",
     description:
       "Master core nursing concepts, skills, and patient care basics with comprehensive study guides and practice materials.",
-    href: "/dashboards/rn-nursing",
+    href: "/subjects?track=rn",
     accent: "coral" as const,
   },
   {
@@ -19,7 +19,7 @@ const features = [
     title: "Pharmacology & Med-Surg Mastery",
     description:
       "Master the complexities of Pharmacology and Medical-Surgical Nursing with detailed study materials and expert notes.",
-    href: "/dashboards/rn-nursing",
+    href: "/subjects?track=rn",
     accent: "teal" as const,
   },
   {
@@ -29,7 +29,7 @@ const features = [
     image: "/images/cards/pediatrics-child-health.png",
     description:
       "Explore study materials covering pediatric nursing and child health, including developmental stages and common conditions.",
-    href: "/dashboards/lpn-nursing",
+    href: "/subjects?track=lpn",
     accent: "coral" as const,
   },
   {
@@ -39,7 +39,7 @@ const features = [
     title: "Mental Health & Maternal and Newborn Care",
     description:
       "Prepare for Mental Health and Maternal-Newborn Nursing exams with structured study guides and expert support.",
-    href: "/dashboards/lpn-nursing",
+    href: "/subjects?track=lpn",
     accent: "purple" as const,
   },
   {
@@ -49,7 +49,7 @@ const features = [
     title: "Clinical Practice Tests & CATs",
     description:
       "Test your clinical judgment with comprehensive practice exams and Clinical Assessment Tests that simulate real board conditions.",
-    href: "/dashboards/rn-nursing",
+    href: "/subjects?track=rn",
     accent: "green" as const,
   },
 ];

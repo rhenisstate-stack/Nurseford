@@ -107,6 +107,27 @@ const nextConfig: NextConfig = {
         destination: "/",
         permanent: true,
       },
+      // Canonical runner redirects strictly to RN Nursing and LPN Nursing
+      {
+        source: "/web/nclex-rn/:path*",
+        destination: "/web/rn-nursing/:path*",
+        permanent: false,
+      },
+      {
+        source: "/web/ati-teas/:path*",
+        destination: "/web/rn-nursing/:path*",
+        permanent: false,
+      },
+      {
+        source: "/web/nclex-pn/:path*",
+        destination: "/web/lpn-nursing/:path*",
+        permanent: false,
+      },
+      {
+        source: "/web/hesi-a2/:path*",
+        destination: "/web/lpn-nursing/:path*",
+        permanent: false,
+      },
     ];
   },
   async rewrites() {

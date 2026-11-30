@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { CourseSubjectsPage } from "@/components/common/dashboards/subjects/CourseSubjectsPage";
 
 export default async function RnNursingHomePage({
@@ -7,14 +8,19 @@ export default async function RnNursingHomePage({
 }) {
   const sp = searchParams ? await searchParams : undefined;
   const isExit = sp?.track === "exit";
-  const defaultSlug = isExit ? "exit-ati-exams-rn" : "ati-exams-rn";
-  const defaultId = isExit ? "36" : "34";
+
+  if (!isExit && !sp?.course) {
+    redirect("/subjects?track=rn");
+  }
+
+  const defaultSlug = isExit ? "exit-all-exams-rn" : "ati-exams-rn";
+  const defaultId = isExit ? "all-exit" : "34";
 
   return (
     <CourseSubjectsPage
       panelSlug="rn-nursing"
       courseSlug={sp?.course || defaultSlug}
-      courseId={defaultId}
+      courseId={sp?.course ? "" : defaultId}
       livePanelSlug="rn-nursing"
       showExamBuilder
     />

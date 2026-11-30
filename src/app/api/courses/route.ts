@@ -295,8 +295,8 @@ const PROGRAM_NAMES: Record<CourseExamType, RegExp> = {
   "nclex-pn": /^NCLEX\s*PN$/i,
   "hesi-a2": /^HESI\s*A2$/i,
   "ati-teas": /^ATI\s*TEAS$/i,
-  "rn-nursing": /^RN\s*Nursing\s*Exams$/i,
-  "lpn-nursing": /^LPN\s*Nursing\s*Exams$/i,
+  "rn-nursing": /^(?:RN\s*Nursing\s*Exams|RN\s*Exit\s*Exams)$/i,
+  "lpn-nursing": /^(?:LPN\s*Nursing\s*Exams|LPN\s*Exit\s*Exams)$/i,
 };
 
 // Subjects follow the exact natural arrangement from the backend.
@@ -409,7 +409,8 @@ async function fetchBackendStandaloneSubjectsAsCourses(
   const subjectCards: DashboardCourse[] = await Promise.all(
     subjects.map(async (s, i) => {
       const title = (s.name?.trim() || `Course ${i + 1}`)
-        .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+        .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+        .replace(/exemplify/gi, "Examplify")
         .replace(/rhenis\s*/gi, "")
         .trim();
 
@@ -602,13 +603,14 @@ async function fetchBackendProgramCourseCards(
 
   const validCourses = courses.filter((c) => {
     const title = c.name?.trim() || "";
-    return !/^(?:ATI|HESI)\s*Exit\s*Exams/i.test(title);
+    return title.length > 0;
   });
 
   const result: DashboardCourse[] = await Promise.all(
     validCourses.map(async (c, i) => {
       const title = (c.name?.trim() || `Subject ${i + 1}`)
-        .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+        .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+        .replace(/exemplify/gi, "Examplify")
         .replace(/rhenis\s*/gi, "")
         .trim();
       const courseId = String(c.id ?? c.guidId ?? "");

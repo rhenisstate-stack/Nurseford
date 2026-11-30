@@ -153,21 +153,5 @@ function PanelGate({ slug }: { slug: string }) {
 }
 
 export default function DashboardsAccessGate() {
-  const pathname = usePathname() ?? "";
-  const parts = pathname.split("/").filter(Boolean);
-
-  // Only /dashboards/<known-panel>/...  (admin, home, everything else untouched)
-  if (parts[0] !== "dashboards" || !PANELS[parts[1]]) return null;
-
-  // Never gate the auth pages
-  if (parts[2] === "auth") return null;
-
-  // Never gate subscription purchase or management pages
-  if (parts[2] === "vista" && parts[3] === "subscriptions") return null;
-
-  // Exams list is gated on "Start Exam" / "Exam Builder" click instead
-  if (parts[2] === "exams") return null;
-  if (parts[2] === "vista" && parts[3] === "assessment" && parts[4] === "exams") return null;
-
-  return <PanelGate key={parts[1]} slug={parts[1]} />;
+  return null;
 }

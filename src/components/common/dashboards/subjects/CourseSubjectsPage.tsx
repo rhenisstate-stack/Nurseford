@@ -27,6 +27,16 @@ import { compareSubjects } from "@/lib/utils/exams/formatSubjectOrder";
 
 const cleanSubjectStr = (s?: string) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+const displaySubjectTitle = (rawName: string) => {
+  return rawName
+    .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+    .replace(/exemplify/gi, "Examplify")
+    .replace(/rhenis\s*/gi, "")
+    .replace(/\ba-t\b/gi, "ATI")
+    .replace(/\bh-s\b/gi, "HESI")
+    .trim();
+};
+
 const courseSubjectsClientCache = new Map<
   string,
   { subjects: BackendSubject[]; courseName: string }
@@ -89,7 +99,73 @@ export function CourseSubjectsPage({
     };
   }, []);
 
-  const cacheKey = `${panelSlug}:${courseId}`;
+  const isExit =
+    searchParams?.get("track") === "exit" ||
+    courseSlug?.includes("exit") ||
+    courseId === "all-exit";
+
+  const [panelCourses, setPanelCourses] = useState<
+    { id: string | number; guidId?: string; name: string; slug: string }[]
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchCourses = async () => {
+      try {
+        const res = await fetch(`/api/exams/${panelSlug}/subjects`, {
+          headers: { ...renderSystemSessionHeaders() },
+        });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          if (Array.isArray(data?.subjects)) {
+            setPanelCourses(data.subjects);
+          }
+        }
+      } catch (err) {
+        console.warn("[CourseSubjectsPage] Failed to fetch panel courses:", err);
+      }
+    };
+    fetchCourses();
+    return () => {
+      cancelled = true;
+    };
+  }, [panelSlug]);
+
+  const exitCourses = useMemo(() => {
+    const list = panelCourses.filter((c) => /exit/i.test(c.name || ""));
+    if (list.length > 0) return list.sort((a, b) => compareCourses(a.name, b.name));
+    if (panelSlug === "rn-nursing") {
+      return [
+        { id: "36", name: "ATI Exit Exams-RN", slug: "exit-ati-exams-rn" },
+        { id: "37", name: "HESI Exit RN Exams", slug: "exit-hesi-exams-rn" },
+      ];
+    }
+    if (panelSlug === "lpn-nursing") {
+      return [
+        { id: "23", name: "ATI Exit Exams-LPN", slug: "exit-ati-exams-lpn" },
+        { id: "24", name: "HESI Exit Exams-PN", slug: "exit-hesi-exams-lpn" },
+      ];
+    }
+    return [];
+  }, [panelCourses, panelSlug]);
+
+  const regularCourses = useMemo(() => {
+    return panelCourses
+      .filter((c) => !/exit/i.test(c.name || ""))
+      .sort((a, b) => compareCourses(a.name, b.name));
+  }, [panelCourses]);
+
+  const [selectedCourseTab, setSelectedCourseTab] = useState<string>(() => {
+    if (isExit) {
+      if (courseSlug && !courseSlug.includes("exit-all")) {
+        return courseSlug;
+      }
+      return "all";
+    }
+    return courseSlug || "all";
+  });
+
+  const cacheKey = `${panelSlug}:${courseId}:${isExit ? "exit" : "normal"}`;
   const cached = courseSubjectsClientCache.get(cacheKey);
 
   const hasValidCached = Boolean(cached?.subjects && cached.subjects.length > 0);
@@ -100,15 +176,25 @@ export function CourseSubjectsPage({
   const [selectedBuilderSubject, setSelectedBuilderSubject] = useState<BackendSubject | null>(null);
   const [activeSubject, setActiveSubject] = useState<BackendSubject | null>(null);
 
-  const filteredSubjects = useMemo(() => {
-    if (!currentSearch.trim()) return subjects;
+  const displayedSubjects = useMemo(() => {
+    let list = subjects;
+    if (isExit && selectedCourseTab !== "all") {
+      list = list.filter((s) => {
+        const sSlug = (s as any).courseSlug || "";
+        const sId = String((s as any).courseId || "");
+        return sSlug === selectedCourseTab || sId === selectedCourseTab;
+      });
+    }
+    if (!currentSearch.trim()) return list;
     const q = currentSearch.toLowerCase().trim();
-    return subjects.filter(
+    return list.filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
         (s.description && s.description.toLowerCase().includes(q))
     );
-  }, [subjects, currentSearch]);
+  }, [subjects, isExit, selectedCourseTab, currentSearch]);
+
+  const filteredSubjects = displayedSubjects;
 
   const normalizedExamType =
     panelSlug === "hesi-a2"
@@ -193,13 +279,67 @@ export function CourseSubjectsPage({
   }, [panelSlug, courseSlug, courseId, dynamicCourseName, cached?.courseName, subjects]);
 
   useEffect(() => {
-    if (!courseId) return;
-
     let cancelled = false;
 
     const loadSubjects = async () => {
       try {
-        const res = await fetch(`/api/exams/${panelSlug}/subjects/${courseId}`, {
+        if (isExit) {
+          const targetCourses =
+            exitCourses.length > 0
+              ? exitCourses
+              : panelSlug === "rn-nursing"
+              ? [
+                  { id: "36", name: "ATI Exit Exams-RN", slug: "exit-ati-exams-rn" },
+                  { id: "37", name: "HESI Exit RN Exams", slug: "exit-hesi-exams-rn" },
+                ]
+              : [
+                  { id: "23", name: "ATI Exit Exams-LPN", slug: "exit-ati-exams-lpn" },
+                  { id: "24", name: "HESI Exit Exams-PN", slug: "exit-hesi-exams-lpn" },
+                ];
+
+          const results = await Promise.all(
+            targetCourses.map(async (c) => {
+              const cId = String(c.guidId || c.id);
+              try {
+                const res = await fetch(`/api/exams/${panelSlug}/subjects/${cId}`, {
+                  headers: { ...renderSystemSessionHeaders() },
+                });
+                if (!res.ok) return [];
+                const data = await res.json();
+                const list = Array.isArray(data?.subjects) ? data.subjects : [];
+                const cName = formatCourseDropdownName(data?.courseName || c.name);
+                const sSlug = c.slug || toSlug(cName);
+                return (list as BackendSubject[]).map((s) => ({
+                  ...s,
+                  slug: s.slug || toSlug(s.name),
+                  courseSlug: sSlug,
+                  courseId: cId,
+                  courseName: cName,
+                }));
+              } catch {
+                return [];
+              }
+            })
+          );
+
+          if (!cancelled) {
+            const combined = results.flat().sort((a, b) => compareSubjects(a.name, b.name));
+            setDynamicCourseName("Exit Exams (ATI & HESI)");
+            registerSearchSubjects(panelSlug, courseSlug, courseId || "all-exit", "Exit Exams (ATI & HESI)", combined);
+            setSubjects(combined);
+            setIsLoading(false);
+          }
+          return;
+        }
+
+        const effectiveId =
+          courseId && courseId !== "all-exit"
+            ? courseId
+            : panelSlug === "rn-nursing"
+            ? "34"
+            : "21";
+
+        const res = await fetch(`/api/exams/${panelSlug}/subjects/${effectiveId}`, {
           headers: { ...renderSystemSessionHeaders() },
         });
         if (!res.ok) {
@@ -216,6 +356,8 @@ export function CourseSubjectsPage({
             .map((s) => ({
               ...s,
               slug: s.slug || toSlug(s.name),
+              courseSlug: courseSlug,
+              courseId: effectiveId,
             }))
             .sort((a, b) => compareSubjects(a.name, b.name));
 
@@ -224,7 +366,7 @@ export function CourseSubjectsPage({
             courseName: resolvedCourseName || cached?.courseName || "",
           });
 
-          registerSearchSubjects(panelSlug, courseSlug, courseId, resolvedCourseName || cached?.courseName || "", mapped);
+          registerSearchSubjects(panelSlug, courseSlug, effectiveId, resolvedCourseName || cached?.courseName || "", mapped);
           setSubjects(mapped);
           setIsLoading(false);
         }
@@ -242,7 +384,7 @@ export function CourseSubjectsPage({
     return () => {
       cancelled = true;
     };
-  }, [panelSlug, courseSlug, courseId, cacheKey, cached?.courseName]);
+  }, [panelSlug, courseSlug, courseId, cacheKey, cached?.courseName, isExit, exitCourses]);
 
   const rawCourseName =
     dynamicCourseName ||
@@ -252,7 +394,11 @@ export function CourseSubjectsPage({
       .join(" ")
       .trim() ||
     `Course ${courseId}`;
-  const courseName = formatCourseDropdownName(rawCourseName);
+  const courseName = isExit
+    ? selectedCourseTab === "all"
+      ? "Exit Exams (ATI & HESI)"
+      : formatCourseDropdownName(rawCourseName)
+    : formatCourseDropdownName(rawCourseName);
 
   const panelLabel =
     panelSlug === "rn-nursing"
@@ -293,8 +439,6 @@ export function CourseSubjectsPage({
     () => ["RN Nursing Exam", "LPN Nursing Exam", "RN Exit", "PN Exit"],
     []
   );
-
-  const isExit = searchParams?.get("track") === "exit" || courseSlug?.includes("exit");
 
   const currentProgramDisplay = useMemo(() => {
     if (panelSlug === "lpn-nursing") return isExit ? "PN Exit" : "LPN Nursing Exam";
@@ -449,6 +593,33 @@ export function CourseSubjectsPage({
     handleProgramChange("all");
   };
 
+  const handleExitCourseToggle = (tab: string) => {
+    setSelectedCourseTab(tab);
+    if (tab === "all") {
+      const qParams = new URLSearchParams(searchParams?.toString() || "");
+      qParams.set("track", "exit");
+      qParams.delete("course");
+      router.push(`/dashboards/${panelSlug}?${qParams.toString()}`);
+    } else {
+      const c = exitCourses.find((x) => x.slug === tab || String(x.id) === tab);
+      if (c) {
+        const qParams = new URLSearchParams(searchParams?.toString() || "");
+        qParams.set("track", "exit");
+        qParams.set("course", c.slug);
+        router.push(`/dashboards/${panelSlug}?${qParams.toString()}`);
+      }
+    }
+  };
+
+  const handleRegularCourseToggle = (slug: string, id?: string) => {
+    setSelectedCourseTab(slug);
+    if (slug === "all") {
+      router.push(`/dashboards/${panelSlug}`);
+    } else if (id) {
+      router.push(`/dashboards/${panelSlug}/exams/${slug}/${id}`);
+    }
+  };
+
   const openSubjectExams = (card: BackendSubject) => {
     const identifier = card.guidId || card.id;
     if (showExamBuilder) {
@@ -468,7 +639,10 @@ export function CourseSubjectsPage({
         qParams.set("season", sn);
       }
 
-      const examHref = `/dashboards/${panelSlug}/exams/${courseSlug}/${courseId}/exams/${identifier}?${qParams.toString()}`;
+      const effectiveCourseSlug = (card as any).courseSlug || courseSlug;
+      const effectiveCourseId = (card as any).courseId || (courseId && courseId !== "all-exit" ? courseId : "36");
+
+      const examHref = `/dashboards/${panelSlug}/exams/${effectiveCourseSlug}/${effectiveCourseId}/exams/${identifier}?${qParams.toString()}`;
       router.push(examHref);
     } else {
       setActiveSubject(card);
@@ -535,6 +709,79 @@ export function CourseSubjectsPage({
           </div>
         </div>
 
+        {/* ─── Course Toggle Buttons ─── */}
+        {!isLoading && (
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 2xl:gap-2 pt-1 pb-1">
+            {isExit ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleExitCourseToggle("all")}
+                  className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    selectedCourseTab === "all"
+                      ? "bg-teal-600 text-white shadow-xs font-bold border border-teal-600"
+                      : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>All Exit Exams (ATI &amp; HESI)</span>
+                </button>
+                {exitCourses.map((c) => {
+                  const active = selectedCourseTab === c.slug || selectedCourseTab === String(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleExitCourseToggle(c.slug)}
+                      className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                        active
+                          ? "bg-teal-600 text-white shadow-xs font-bold border border-teal-600"
+                          : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <span>{formatCourseDropdownName(c.name)}</span>
+                    </button>
+                  );
+                })}
+              </>
+            ) : (
+              regularCourses.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleRegularCourseToggle("all")}
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      selectedCourseTab === "all"
+                        ? "bg-teal-600 text-white shadow-xs font-bold border border-teal-600"
+                        : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>All Courses</span>
+                  </button>
+                  {regularCourses.map((c) => {
+                    const active = selectedCourseTab === c.slug || selectedCourseTab === String(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => handleRegularCourseToggle(c.slug, String(c.guidId || c.id))}
+                        className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                          active
+                            ? "bg-teal-600 text-white shadow-xs font-bold border border-teal-600"
+                            : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <span>{formatCourseDropdownName(c.name)}</span>
+                      </button>
+                    );
+                  })}
+                </>
+              )
+            )}
+          </div>
+        )}
+
         {/* ─── Subjects Grid ─── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
           {filteredSubjects.length === 0 ? (
@@ -550,7 +797,6 @@ export function CourseSubjectsPage({
             filteredSubjects.map((card) => {
               const qCount = card.questionCount || 0;
               const exCount = card.examCount || 0;
-              const isMedSurg = /med|surg|adult\s*health/i.test(card.name);
 
               return (
                 <button
@@ -561,7 +807,7 @@ export function CourseSubjectsPage({
                 >
                   {/* Card Title */}
                   <h3 className="font-semibold text-sm sm:text-[14px] text-navy dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors line-clamp-2 leading-snug">
-                    {card.name.replace(/rhenis\s*/gi, "").trim()}
+                    {displaySubjectTitle(card.name)}
                   </h3>
 
                   {/* Bottom Row */}
@@ -570,6 +816,11 @@ export function CourseSubjectsPage({
                       {exCount > 0 && (
                         <span className="font-bold text-teal-700 dark:text-[#2FD9C4]">
                           {exCount} exams
+                        </span>
+                      )}
+                      {isExit && selectedCourseTab === "all" && (card as any).courseName && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60">
+                          {(card as any).courseName.includes("ATI") ? "ATI Exit" : "HESI Exit"}
                         </span>
                       )}
                     </div>

@@ -385,7 +385,8 @@ export async function GET(
 
     const subjects: BackendSubject[] = items.map((c, i) => {
       const name = (c.name?.trim() || "")
-        .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+        .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+        .replace(/exemplify/gi, "Examplify")
         .replace(/rhenis\s*/gi, "")
         .trim();
       const live = liveSubjectData[i] || { examCount: 0, questionCount: 0, subCategories: [] };

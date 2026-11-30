@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   RefreshCw,
   Stethoscope,
@@ -14,6 +14,9 @@ import {
   Sparkles,
   BookOpen,
 } from "lucide-react";
+import { useCurrentSystemUser } from "@/lib/hooks/users/account/current/useCurrentSystemUser";
+import { useDiscreteDominionSubscriptionPackages } from "@/lib/hooks/nexus/subscription/packages/dicreate/useDiscreteDominionSubscriptionPackages";
+import { isUserSubscribedToTrack } from "@/components/common/navbar/NavbarSubscriptionTag";
 import { useCoursesFilter } from "@/lib/contexts/courses/CoursesFilterContext";
 import { useLeftSidebar } from "@/lib/contexts/panel/layout/includes/sidebar/LeftSidebarContext";
 import { setAvailableSchools } from "@/lib/data/nursingSchools";
@@ -158,37 +161,51 @@ export default function SubjectsCatalogView() {
 
   const [error, setError] = useState<string | null>(null);
   const isMountedRef = useRef(true);
+  const router = useRouter();
+
+  // Authentication & Subscription state for track disclaimer popup
+  const { user, authenticated, loading: userLoading } = useCurrentSystemUser();
+  const signedIn = !userLoading && authenticated && !!user;
+  const { filteredSubscriptionPackages, loading: subsLoading } = useDiscreteDominionSubscriptionPackages({
+    page: 1,
+    perPage: 100,
+  });
+
+  const isRnSubscribed = useMemo(
+    () => isUserSubscribedToTrack(filteredSubscriptionPackages, "rn-nursing"),
+    [filteredSubscriptionPackages]
+  );
+  const isLpnSubscribed = useMemo(
+    () => isUserSubscribedToTrack(filteredSubscriptionPackages, "lpn-nursing"),
+    [filteredSubscriptionPackages]
+  );
 
   const searchParams = useSearchParams();
   const trackParam = searchParams?.get("track");
 
-  // Toggle button state between RN Nursing Subjects, LPN, and All Subjects (View Both)
-  const [activeTrack, setActiveTrack] = useState<"rn" | "lpn" | "all">(() => {
+  // Toggle button state between RN Nursing Exams and LPN Nursing Exams
+  const [activeTrack, setActiveTrack] = useState<"rn" | "lpn">(() => {
     if (trackParam === "lpn") return "lpn";
-    if (trackParam === "all" || trackParam === "both") return "all";
     return "rn";
   });
 
-  // Sync active track from URL query parameter ?track=rn | lpn | all
+  // Sync active track from URL query parameter ?track=rn | lpn
   useEffect(() => {
-    if (trackParam === "lpn") {
-      setActiveTrack("lpn");
-    } else if (trackParam === "all" || trackParam === "both") {
-      setActiveTrack("all");
-    } else if (trackParam === "rn") {
-      setActiveTrack("rn");
+    const track = trackParam === "lpn" ? "lpn" : "rn";
+    setActiveTrack(track);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("pubnurse:track-changed", { detail: { track } }));
     }
   }, [trackParam]);
 
-  const handleTrackSwitch = (track: "rn" | "lpn" | "all") => {
+  const handleTrackSwitch = (track: "rn" | "lpn") => {
     setActiveTrack(track);
     // If a course is selected that does not belong to the newly selected track, reset to "All Courses"
     if (selectedCourse && selectedCourse !== "All Courses" && selectedCourse !== "all") {
       const currentNorm = formatCourseDropdownName(selectedCourse).toLowerCase();
       const isStillValid =
         (track === "rn" && (/rn\b/i.test(currentNorm) || !/lpn|pn\b/i.test(currentNorm))) ||
-        (track === "lpn" && (/lpn|pn\b/i.test(currentNorm) || /kap-?lan/i.test(currentNorm))) ||
-        track === "all";
+        (track === "lpn" && (/lpn|pn\b/i.test(currentNorm) || /kap-?lan/i.test(currentNorm)));
       if (!isStillValid) {
         setSelectedCourse("All Courses");
       }
@@ -197,6 +214,7 @@ export default function SubjectsCatalogView() {
       const url = new URL(window.location.href);
       url.searchParams.set("track", track);
       window.history.replaceState({}, "", url.toString());
+      window.dispatchEvent(new CustomEvent("pubnurse:track-changed", { detail: { track } }));
     }
   };
 
@@ -205,8 +223,14 @@ export default function SubjectsCatalogView() {
     if (selectedProgram && selectedProgram !== "All Programmes") {
       if (/lpn|pn/i.test(selectedProgram)) {
         setActiveTrack("lpn");
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("pubnurse:track-changed", { detail: { track: "lpn" } }));
+        }
       } else if (/rn/i.test(selectedProgram)) {
         setActiveTrack("rn");
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("pubnurse:track-changed", { detail: { track: "rn" } }));
+        }
       }
     }
   }, [selectedProgram]);
@@ -246,7 +270,8 @@ export default function SubjectsCatalogView() {
         const list: UnifiedSubject[] = rawList.map((s) => ({
           ...s,
           courseName: (s.courseName || "")
-            .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+            .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+            .replace(/exemplify/gi, "Examplify")
             .replace(/rhenis\s*/gi, "")
             .trim(),
           name: (s.name || "").replace(/rhenis\s*/gi, "").trim(),
@@ -266,7 +291,7 @@ export default function SubjectsCatalogView() {
 
           list.forEach((sub) => {
             if (sub.programName) pSet.add(formatProgramDropdownName(sub.programName));
-            if (sub.courseName) cSet.add(sub.courseName.replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify"));
+            if (sub.courseName) cSet.add(sub.courseName.replace(/rhem(?:p|pl|l)?ify/gi, "Examplify").replace(/exemplify/gi, "Examplify"));
             if (sub.year) ySet.add(sub.year);
             if (sub.season) snSet.add(sub.season);
             if (sub.school) schSet.add(sub.school);
@@ -731,72 +756,61 @@ export default function SubjectsCatalogView() {
         <div className="mx-auto w-full max-w-[1500px] px-4 sm:px-6 md:px-10 lg:px-14">
           
           {/* ────────────────────────────────────────────────────────────────────────────────
-              CURRICULUM FILTERS (Programme, Reset) - Course, School, Year, Season removed at subject level
+              UNIFIED HEADER BAR: Track Title + Count + Programme (Left) + Track Switcher Buttons (Right)
           ────────────────────────────────────────────────────────────────────────────────── */}
-          <div className="flex items-center gap-2 flex-wrap mb-4 sm:mb-6">
-            <CoursesNavbarFilters
-              activeTrack={activeTrack}
-              hideCourse
-              hideSchool
-              hideYear
-              hideSeason
-            />
-          </div>
-
-          {/* ────────────────────────────────────────────────────────────────────────────────
-              UNIFIED HEADER BAR: Track Title (Left) + Track Switcher Buttons (Right)
-          ────────────────────────────────────────────────────────────────────────────────── */}
-          {!isLoading && !error && filteredSubjects.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 mb-3.5 sm:mb-4">
-              {/* Left: Active Track Title & Count */}
-              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {!isLoading && !error && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 mb-3.5 sm:mb-4">
+              {/* Left: Active Track Title & Count & Programme Dropdown */}
+              <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 flex-nowrap min-w-0 py-0.5">
                 {activeTrack === "rn" && (
                   <>
-                    <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 text-teal-600 dark:text-[#2FD9C4] shrink-0" />
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
-                      RN Nursing Subjects
+                    <GraduationCap className="w-4 h-4 sm:w-6 sm:h-6 text-teal-600 dark:text-[#2FD9C4] shrink-0" />
+                    <h2 className="font-serif text-xs min-[360px]:text-sm sm:text-xl md:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
+                      RN Nursing Exams
                     </h2>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-[#2FD9C4] shrink-0 whitespace-nowrap">
+                    <span className="text-[9.5px] min-[360px]:text-[10.5px] sm:text-xs font-semibold px-1.5 sm:px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-[#2FD9C4] shrink-0 whitespace-nowrap">
                       {rnSubjects.length + rnExitSubjects.length} subjects
                     </span>
                   </>
                 )}
                 {activeTrack === "lpn" && (
                   <>
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
-                      LPN Nursing Subjects
+                    <Stethoscope className="w-4 h-4 sm:w-6 sm:h-6 text-blue-600 dark:text-sky-300 shrink-0" />
+                    <h2 className="font-serif text-xs min-[360px]:text-sm sm:text-xl md:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
+                      LPN Nursing Exams
                     </h2>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 shrink-0 whitespace-nowrap">
+                    <span className="text-[9.5px] min-[360px]:text-[10.5px] sm:text-xs font-semibold px-1.5 sm:px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 shrink-0 whitespace-nowrap">
                       {lpnSubjects.length + lpnExitSubjects.length} subjects
                     </span>
                   </>
                 )}
-                {activeTrack === "all" && (
-                  <>
-                    <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600 dark:text-purple-400 shrink-0" />
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
-                      All Nursing Subjects
-                    </h2>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 shrink-0 whitespace-nowrap">
-                      {combinedSubjects.length + combinedExitSubjects.length} subjects
-                    </span>
-                  </>
-                )}
+
+                {/* Programme Dropdown right beside the subject count */}
+                <div className="shrink-0 ml-0.5">
+                  <CoursesNavbarFilters
+                    activeTrack={activeTrack}
+                    hideCourse
+                    hideSchool
+                    hideYear
+                    hideSeason
+                    compact
+                  />
+                </div>
               </div>
 
               {/* Right: Track Toggle Buttons */}
-              <div className="inline-flex max-w-full overflow-x-auto no-scrollbar p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs shrink-0 self-start md:self-auto">
+              <div className="inline-flex max-w-full overflow-x-auto no-scrollbar p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs shrink-0 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => handleTrackSwitch("rn")}
-                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeTrack === "rn"
                       ? "bg-emerald-500/30 text-emerald-950 dark:text-emerald-100 shadow-xs border border-emerald-500/40"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white active:bg-emerald-500/30"
                   }`}
                 >
                   <GraduationCap className={`w-4 h-4 ${activeTrack === "rn" ? "text-emerald-700 dark:text-emerald-300" : ""}`} />
-                  <span>RN Nursing Subjects</span>
+                  <span>RN Nursing Exams</span>
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
                       activeTrack === "rn"
@@ -811,14 +825,14 @@ export default function SubjectsCatalogView() {
                 <button
                   type="button"
                   onClick={() => handleTrackSwitch("lpn")}
-                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeTrack === "lpn"
                       ? "bg-emerald-500/30 text-emerald-950 dark:text-emerald-100 shadow-xs border border-emerald-500/40"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white active:bg-emerald-500/30"
                   }`}
                 >
                   <Stethoscope className={`w-4 h-4 ${activeTrack === "lpn" ? "text-emerald-700 dark:text-emerald-300" : ""}`} />
-                  <span>LPN Nursing Subjects</span>
+                  <span>LPN Nursing Exams</span>
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
                       activeTrack === "lpn"
@@ -827,28 +841,6 @@ export default function SubjectsCatalogView() {
                     }`}
                   >
                     {totalTrackCounts.lpn}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleTrackSwitch("all")}
-                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    activeTrack === "all"
-                      ? "bg-emerald-500/30 text-emerald-950 dark:text-emerald-100 shadow-xs border border-emerald-500/40"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white active:bg-emerald-500/30"
-                  }`}
-                >
-                  <Sparkles className={`w-3.5 h-3.5 ${activeTrack === "all" ? "text-emerald-700 dark:text-emerald-300" : ""}`} />
-                  <span>View Both</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                      activeTrack === "all"
-                        ? "bg-emerald-500/25 text-emerald-900 dark:text-emerald-200"
-                        : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                    }`}
-                  >
-                    {totalTrackCounts.all}
                   </span>
                 </button>
               </div>
@@ -969,9 +961,9 @@ export default function SubjectsCatalogView() {
                   {rnSubjects.length === 0 && rnExitSubjects.length === 0 ? (
                     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-8 text-center max-w-lg mx-auto space-y-3">
                       <GraduationCap className="w-8 h-8 text-slate-400 mx-auto" />
-                      <h3 className="font-bold text-navy dark:text-white">No RN Subjects Match Current Filters</h3>
+                      <h3 className="font-bold text-navy dark:text-white">No RN Exams Match Current Filters</h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Try switching to LPN Nursing Subjects or resetting your active filters.
+                        Try switching to LPN Nursing Exams or resetting your active filters.
                       </p>
                       <button
                         type="button"
@@ -1016,9 +1008,9 @@ export default function SubjectsCatalogView() {
                   {lpnSubjects.length === 0 && lpnExitSubjects.length === 0 ? (
                     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-8 text-center max-w-lg mx-auto space-y-3">
                       <Stethoscope className="w-8 h-8 text-slate-400 mx-auto" />
-                      <h3 className="font-bold text-navy dark:text-white">No LPN Subjects Match Current Filters</h3>
+                      <h3 className="font-bold text-navy dark:text-white">No LPN Exams Match Current Filters</h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Try switching to RN Nursing Subjects or resetting your active filters.
+                        Try switching to RN Nursing Exams or resetting your active filters.
                       </p>
                       <button
                         type="button"
@@ -1049,53 +1041,6 @@ export default function SubjectsCatalogView() {
 
                           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                             {lpnExitSubjects.map(renderSubjectCard)}
-                          </div>
-                        </section>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-
-              {/* === ALL TRACKS VIEW (VIEW BOTH) === */}
-              {activeTrack === "all" && (
-                <>
-                  {combinedSubjects.length === 0 && combinedExitSubjects.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-8 text-center max-w-lg mx-auto space-y-3">
-                      <Sparkles className="w-8 h-8 text-purple-400 mx-auto" />
-                      <h3 className="font-bold text-navy dark:text-white">No Subjects Match Current Filters</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Try resetting your active filters to view all subjects.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={clearAllFilters}
-                        className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition cursor-pointer"
-                      >
-                        Reset Filters
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Combined Core Subjects (RN & LPN Combined into unified cards) */}
-                      {combinedSubjects.length > 0 && (
-                        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-                          {combinedSubjects.map(renderSubjectCard)}
-                        </div>
-                      )}
-
-                      {/* Combined Exit Simulators */}
-                      {combinedExitSubjects.length > 0 && (
-                        <section className="space-y-4 pt-4 sm:pt-6">
-                          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
-                            <Sparkles className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                            <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white">
-                              All Exit Exam Simulators
-                            </h2>
-                          </div>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-                            {combinedExitSubjects.map(renderSubjectCard)}
                           </div>
                         </section>
                       )}

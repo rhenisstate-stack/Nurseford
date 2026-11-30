@@ -10,6 +10,7 @@ import {
 
 import { useLiveStrataExam } from "@/lib/hooks/nexus/strata/assessment/learning/exams/live/useLiveStrataExamsHook";
 import type { StrataExamSessionResponse } from "@/lib/hooks/nexus/strata/assessment/learning/exams/live/useLiveStrataExamsHook";
+import type { NursingProgramScope } from "@/lib/utils/exams/nursingProgramScope";
 
 // ─────────────────────────────────────────────────────────────
 // CONTEXT TYPE
@@ -45,6 +46,7 @@ export function LiveStrataExamProvider({
   customTitle,
   difficulty,
   status,
+  programScope,
   children,
 }: {
   examIdentifier: string;
@@ -59,6 +61,7 @@ export function LiveStrataExamProvider({
   customTitle?: string | null;
   difficulty?: string | null;
   status?: string | null;
+  programScope?: NursingProgramScope;
   children: React.ReactNode;
 }) {
   const {
@@ -78,6 +81,7 @@ export function LiveStrataExamProvider({
     customTitle,
     difficulty,
     status,
+    programScope,
   });
 
   // Synchronize exam title and in-progress metadata across storage so all dashboards and progress pages know the exam name

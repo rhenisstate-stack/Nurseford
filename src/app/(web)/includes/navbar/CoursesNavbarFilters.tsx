@@ -25,6 +25,7 @@ interface CoursesNavbarFiltersProps {
   hideSchool?: boolean;
   hideYear?: boolean;
   hideSeason?: boolean;
+  compact?: boolean;
 }
 
 export default function CoursesNavbarFilters({
@@ -33,6 +34,7 @@ export default function CoursesNavbarFilters({
   hideSchool = false,
   hideYear = false,
   hideSeason = false,
+  compact = false,
 }: CoursesNavbarFiltersProps = {}) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -187,19 +189,19 @@ export default function CoursesNavbarFilters({
     (!hideSeason && isSeasonActive);
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className={`inline-flex items-center gap-1.5 sm:gap-2 ${compact ? "" : "flex-wrap"}`}>
       
       {/* 1. Programme Filter */}
       <div className="relative inline-flex items-center">
         <GraduationCap
-          className={`w-3.5 h-3.5 absolute left-2.5 pointer-events-none transition-colors ${
+          className={`${compact ? "w-3 h-3 left-1.5 sm:w-3.5 sm:h-3.5 sm:left-2.5" : "w-3.5 h-3.5 left-2.5"} absolute pointer-events-none transition-colors ${
             isProgramActive ? "text-teal-600 dark:text-[#2FD9C4]" : "text-slate-400"
           }`}
         />
         <select
           value={selectedProgramDisplay}
           onChange={(e) => setSelectedProgram(e.target.value)}
-          className={`pl-8 pr-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer appearance-none focus:outline-none max-w-[130px] sm:max-w-[160px] truncate ${
+          className={`${compact ? "pl-5 sm:pl-7 pr-1.5 sm:pr-2.5 py-1 sm:py-1.5 text-[10.5px] sm:text-xs rounded-lg sm:rounded-xl max-w-[95px] min-[400px]:max-w-[120px] sm:max-w-[160px]" : "pl-8 pr-3 py-2 text-xs rounded-xl max-w-[130px] sm:max-w-[160px]"} font-semibold border transition-all cursor-pointer appearance-none focus:outline-none truncate shadow-2xs ${
             isProgramActive
               ? "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-[#2FD9C4] border-teal-500/60 ring-2 ring-teal-500/20"
               : "bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300"
@@ -352,10 +354,14 @@ export default function CoursesNavbarFilters({
         <button
           type="button"
           onClick={clearAllFilters}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50/80 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-rose-200 dark:border-rose-900/50 transition-colors cursor-pointer"
+          className={`inline-flex items-center gap-1 sm:gap-1.5 ${
+            compact
+              ? "px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-xs rounded-lg sm:rounded-xl"
+              : "px-3 py-2 text-xs rounded-xl"
+          } font-bold text-rose-600 dark:text-rose-400 bg-rose-50/80 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-rose-200 dark:border-rose-900/50 transition-colors cursor-pointer shrink-0`}
           title="Reset all filters"
         >
-          <RefreshCw className="w-3.5 h-3.5" />
+          <RefreshCw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
           <span>Reset</span>
         </button>
       )}

@@ -82,7 +82,7 @@ export default function CoursesLeftSidebar() {
         <nav className="flex-1 overflow-y-auto space-y-1 p-2.5 pb-4 left-sidebar-scroll">
           {/* Return Home */}
                     {/* Return to Dashboard */}
-          <Link href={isLpn ? "/dashboards/lpn-nursing" : "/dashboards/rn-nursing"} onClick={handleItemClick}>
+          <Link href={isLpn ? "/subjects?track=lpn" : "/subjects?track=rn"} onClick={handleItemClick}>
             <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-100 select-none cursor-pointer">
               <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 group-hover:scale-105 transition-transform shrink-0">
                 <LayoutDashboard className="w-4 h-4" />

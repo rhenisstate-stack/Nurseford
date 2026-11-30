@@ -596,15 +596,15 @@ export function SubjectExamsHierarchyPage({
         const firstItem = rawItems[0] as ExamWithParentNames | undefined;
         const rawSubName = subjectName || firstItem?.subjectName || currentCached?.subjectName || "Examinations";
         const resolvedSubName = rawSubName
-          .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+          .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
           .replace(/rhenis\s*/gi, "")
           .trim();
         const resolvedCourseName = isCombined
           ? "All Nursing Subjects"
           : isMerged
-          ? (panelSlug === "lpn-nursing" ? "LPN Nursing Subjects" : "RN Nursing Subjects")
+          ? (panelSlug === "lpn-nursing" ? "LPN Nursing Exams" : "RN Nursing Exams")
           : (firstItem?.courseName || currentCached?.courseName || courseName || "")
-              .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+              .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
               .replace(/rhenis\s*/gi, "")
               .trim();
 
@@ -692,11 +692,11 @@ export function SubjectExamsHierarchyPage({
   const courseName = isCombined
     ? "All Nursing Subjects"
     : isMerged
-    ? (panelSlug === "lpn-nursing" ? "LPN Nursing Subjects" : "RN Nursing Subjects")
+    ? (panelSlug === "lpn-nursing" ? "LPN Nursing Exams" : "RN Nursing Exams")
     : formatCourseDropdownName(rawCourseName);
 
   const currentSubjectTitle = (dynamicSubjectName || subjectName || "Examinations")
-    .replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify")
+    .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
     .replace(/rhenis\s*/gi, "")
     .trim();
   const backHref = isCombined || isMerged ? "/subjects" : `/dashboards/${panelSlug}/exams/${courseSlug}/${courseId}`;
@@ -970,9 +970,9 @@ export function SubjectExamsHierarchyPage({
     // 4. Default baseline courses if dashboardCourses is still loading (prevents button flicker)
     const defaults =
       normalizedExamType === "rn-nursing"
-        ? ["ATI Exam-RN", "HESI Exam-RN", "Exemplify Practice-RN", "General Exams"]
+        ? ["ATI Exam-RN", "HESI Exam-RN", "Examplify Practice-RN", "General Exams"]
         : normalizedExamType === "lpn-nursing"
-          ? ["ATI Exam-LPN", "HESI Exam-PN", "Exemplify Practice-PN", "General Exams"]
+          ? ["ATI Exam-LPN", "HESI Exam-PN", "Examplify Practice-PN", "General Exams"]
           : [];
 
     defaults.forEach((defTitle) => {

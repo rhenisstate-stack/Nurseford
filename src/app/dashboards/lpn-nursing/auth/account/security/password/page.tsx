@@ -86,7 +86,7 @@ export default function ChangePasswordPage() {
   const strength = getStrength(newPassword);
   const passwordsMatch = newPassword.length > 0 && newPassword === confirmPassword;
   const canSubmit =
-    currentPassword.length > 0 && newPassword.length >= 8 && passwordsMatch && !busy;
+    currentPassword.length > 0 && newPassword.length > 0 && passwordsMatch && !busy;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -199,7 +199,7 @@ export default function ChangePasswordPage() {
                 />
               </div>
               <p className="text-[16px] mt-1 opacity-60 text-[var(--text-color)]">
-                Strength: {strength.label} — use 8+ characters with a mix of case, numbers, and symbols.
+                Strength: {strength.label}
               </p>
             </div>
           )}

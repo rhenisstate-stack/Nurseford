@@ -5,6 +5,10 @@ import { useEffect, useState } from "react";
 import { strataService } from "@/lib/services/nexus/strata/strataService";
 import { assessmentService } from "@/lib/services/nexus/strata/assessmentService";
 import type { StrataItem } from "@/lib/hooks/nexus/strata/assessment/learning/exams/nominal/useNominalStrataExams";
+import {
+  isAllowedNursingExamSession,
+  type NursingProgramScope,
+} from "@/lib/utils/exams/nursingProgramScope";
 
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -683,6 +687,7 @@ export const useLiveStrataExam = ({
   customTitle = null,
   difficulty = null,
   status = null,
+  programScope,
 }: {
   examIdentifier: string;
   isDiy?: boolean;
@@ -706,6 +711,7 @@ export const useLiveStrataExam = ({
   customTitle?: string | null;
   difficulty?: string | null;
   status?: string | null;
+  programScope?: NursingProgramScope;
 }) => {
 
   // ─────────────────────────────────────────────────────────────
@@ -786,6 +792,12 @@ export const useLiveStrataExam = ({
           // ignore relative fetch error
         }
 
+        const effectiveScope: NursingProgramScope =
+          programScope ||
+          (typeof window !== "undefined" && window.location.pathname.includes("lpn")
+            ? "lpn-nursing"
+            : "rn-nursing");
+
         // ─────────────────────────────────────────────────────────────
         // 1. BUILDER MODE: EXAMS (Subject-Level Custom Exam Builder)
         // ─────────────────────────────────────────────────────────────
@@ -817,9 +829,20 @@ export const useLiveStrataExam = ({
                 );
                 const rawData = (res?.data || res) as { items?: StrataItem[]; Items?: StrataItem[] } | undefined;
                 const items = rawData?.items || rawData?.Items || (Array.isArray(rawData) ? (rawData as unknown as StrataItem[]) : []);
+                const allowedItems = items.filter((e) =>
+                  isAllowedNursingExamSession(
+                    {
+                      title: e.title,
+                      subjectName: (e as unknown as { subjectName?: string; name?: string }).subjectName || (e as unknown as { subjectName?: string; name?: string }).name,
+                      courseName: (e as unknown as { courseName?: string }).courseName,
+                      segment: (e as unknown as { segment?: string }).segment,
+                    },
+                    effectiveScope
+                  ).allowed
+                );
                 return {
                   subjectId: subjId,
-                  exams: items.map((e) => ({
+                  exams: allowedItems.map((e) => ({
                     id: String(e.guidId || e.id),
                     title: e.title || "Exam",
                     questionsCount: Number(e.questionsCount || 0),
@@ -1086,7 +1109,19 @@ export const useLiveStrataExam = ({
           );
 
           const validSessions = liveSessionsNested.flat().filter(
-            (s): s is StrataExamSessionResponse => s !== null && s.exam !== undefined
+            (s): s is StrataExamSessionResponse =>
+              s !== null &&
+              s.exam !== undefined &&
+              isAllowedNursingExamSession(
+                {
+                  title: s.exam.title,
+                  subjectName: s.exam.subjectName,
+                  assessmentName: s.exam.assessmentName,
+                  courseName: s.exam.courseName,
+                  segment: (s.exam as unknown as { segment?: string }).segment,
+                },
+                effectiveScope
+              ).allowed
           );
 
           if (validSessions.length === 0) {
@@ -1221,6 +1256,27 @@ export const useLiveStrataExam = ({
         }
 
         const session = result?.data ?? null;
+
+        // Strict RN / LPN scope enforcement
+        if (session?.exam) {
+          const scopeCheck = isAllowedNursingExamSession(
+            {
+              title: session.exam.title,
+              subjectName: session.exam.subjectName,
+              assessmentName: session.exam.assessmentName,
+              courseName: session.exam.courseName,
+              segment: (session.exam as unknown as { segment?: string }).segment,
+            },
+            effectiveScope
+          );
+
+          if (!scopeCheck.allowed) {
+            throw new Error(
+              scopeCheck.reason ||
+                "Access Restricted: This exam is outside the allowed nursing program scope."
+            );
+          }
+        }
         if (session && ((difficulty && difficulty.toLowerCase() !== "all") || (status && status.toLowerCase() !== "all"))) {
           const filteredSections = (session.sections ?? []).map((sec) => {
             let qs = sec.questions ?? [];
@@ -1278,6 +1334,7 @@ export const useLiveStrataExam = ({
     customTitle,
     difficulty,
     status,
+    programScope,
   ]);
 
   // ─────────────────────────────────────────────────────────────

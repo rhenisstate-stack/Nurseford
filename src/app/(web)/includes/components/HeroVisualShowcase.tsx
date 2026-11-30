@@ -260,9 +260,9 @@ export default function HeroVisualShowcase() {
               </div>
 
               <div className="flex items-center gap-1.5 text-[8.5px]">
-                <span className="px-2 py-0.5 rounded-md border border-teal-600/30 text-teal-700 dark:text-teal-400 font-bold flex items-center gap-1">
-                  <CreditCard className="w-2.5 h-2.5" />
-                  Subscription
+                <span className="px-2 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold flex items-center gap-1">
+                  <Sparkles className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                  Upgrade
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-[#0A2540] text-white font-bold">
                   Register
@@ -317,7 +317,7 @@ export default function HeroVisualShowcase() {
                     CHOOSE PRACTICE TRACK
                   </div>
 
-                  {/* Option 1: RN Nursing Subjects */}
+                  {/* Option 1: RN Nursing Exams */}
                   <div
                     className={`flex items-center gap-1.5 p-1 rounded-lg transition-all ${
                       activeTrack === "RN" && cursor.clicking
@@ -331,7 +331,7 @@ export default function HeroVisualShowcase() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
                         <span className="text-[10.5px] font-bold text-emerald-900 dark:text-emerald-200">
-                          RN Nursing Subjects
+                          RN Nursing Exams
                         </span>
                         <ArrowRight className="w-2.5 h-2.5 text-slate-400" />
                       </div>
@@ -341,7 +341,7 @@ export default function HeroVisualShowcase() {
                     </div>
                   </div>
 
-                  {/* Option 2: LPN Nursing Subjects */}
+                  {/* Option 2: LPN Nursing Exams */}
                   <div
                     className={`flex items-center gap-1.5 p-1 rounded-lg transition-all ${
                       activeTrack === "LPN" && cursor.clicking
@@ -355,30 +355,12 @@ export default function HeroVisualShowcase() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
                         <span className="text-[10.5px] font-bold text-emerald-900 dark:text-emerald-200">
-                          LPN Nursing Subjects
+                          LPN Nursing Exams
                         </span>
                         <ArrowRight className="w-2.5 h-2.5 text-slate-400" />
                       </div>
                       <span className="text-[8px] text-slate-500 dark:text-slate-400 block truncate">
                         Explore LPN clinical courses &amp; exams
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Option 3: All Subjects */}
-                  <div className="flex items-center gap-1.5 p-1 rounded-lg text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-                    <div className="w-6 h-6 rounded-md bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                      <Sparkles className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10.5px] font-bold text-purple-700 dark:text-purple-400">
-                          All Subjects
-                        </span>
-                        <ArrowRight className="w-2.5 h-2.5 text-slate-400" />
-                      </div>
-                      <span className="text-[8px] text-slate-500 dark:text-slate-400 block truncate">
-                        Combined view across RN &amp; LPN tracks
                       </span>
                     </div>
                   </div>
@@ -393,13 +375,13 @@ export default function HeroVisualShowcase() {
                 <span>Your path to nursing success</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 text-[8.5px] font-bold uppercase">
-                <div className="p-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-between">
+                <div className="p-1 rounded border border-emerald-500/40 dark:border-emerald-500/40 bg-emerald-500/30 dark:bg-emerald-500/30 flex items-center justify-between text-navy dark:text-white">
                   <span>RN Nursing Exams</span>
-                  <ArrowRight className="w-2.5 h-2.5 text-slate-400" />
+                  <ArrowRight className="w-2.5 h-2.5 text-emerald-700 dark:text-emerald-300" />
                 </div>
-                <div className="p-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-between">
+                <div className="p-1 rounded border border-emerald-500/40 dark:border-emerald-500/40 bg-emerald-500/30 dark:bg-emerald-500/30 flex items-center justify-between text-navy dark:text-white">
                   <span>LPN Nursing Exams</span>
-                  <ArrowRight className="w-2.5 h-2.5 text-slate-400" />
+                  <ArrowRight className="w-2.5 h-2.5 text-emerald-700 dark:text-emerald-300" />
                 </div>
               </div>
             </div>
@@ -432,7 +414,7 @@ export default function HeroVisualShowcase() {
                   <h2 className="text-xs sm:text-sm font-extrabold text-navy dark:text-white leading-tight">
                     {activeTrack} Nursing Dashboard
                   </h2>
-                  <p className="text-[9px] text-slate-400">Learner: machokombo (machokombo@gmail.com)</p>
+                  <p className="text-[9px] text-slate-400">Learner: Johndoe (johndoe@gmail.com)</p>
                 </div>
               </div>
 

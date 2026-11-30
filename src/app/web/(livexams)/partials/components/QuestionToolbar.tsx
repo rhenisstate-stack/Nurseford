@@ -157,7 +157,6 @@ export function QuestionFeedbackButton({
 export function QuestionToolbar({ q, mode, examId, examGuidId, sectionId, sectionGuidId }: Props) {
 
     const m = (mode ?? "").toLowerCase().trim();
-    console.log("🧪 QuestionToolbar mode received:", mode, "→ normalized:", m);
 
     const canShowHint = m === "practice" || m === "test" || m === "tutor";
     const canShowCorrectAnswer = m === "practice" || m === "review" || m === "tutor";

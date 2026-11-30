@@ -14,6 +14,7 @@ import { session } from "@/lib/services/auth/sessionService";
 import { DEFAULT_USER_ROLE } from "@/lib/constants/roles";
 import { EXAM_OPTIONS } from "@/lib/constants/dashboards/examOptions";
 import { setUsernameCookie } from "@/lib/utils/sessions/generateSystemUserSessionCookies";
+import { redirectToSocialProvider } from "@/lib/services/auth/socialService";
 
 const role = DEFAULT_USER_ROLE;
 const LOGIN_PATH = "/auth/login";
@@ -125,6 +126,13 @@ export default function RegisterPage() {
       pin,
       pin_confirmation: pin,
     }));
+  };
+
+  const handleSocialClick = (provider: Parameters<typeof redirectToSocialProvider>[0]["provider"]) => {
+    redirectToSocialProvider({ provider, context: "register", redirectPath: "/pages/entrance" }).catch((err) => {
+      console.error(`Social redirect (${provider}) failed:`, err);
+      setError("Could not start social sign-up. Please try again.");
+    });
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -244,7 +252,7 @@ export default function RegisterPage() {
           <div>
             <button
               type="button"
-              onClick={() => setSelectedProvider("google")}
+              onClick={() => handleSocialClick("google")}
               className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-slate-100/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-2xs hover:shadow-xs transition cursor-pointer"
             >
               <FcGoogle className="w-4 h-4 shrink-0" />

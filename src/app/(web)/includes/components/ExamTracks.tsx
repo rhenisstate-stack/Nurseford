@@ -41,7 +41,7 @@ const tracks: TrackItem[] = [
     description:
       "Comprehensive question banks organized by clinical specialty — Med-Surg, Pharmacology, Maternal-Newborn, Pediatrics, and Mental Health with step-by-step rationales.",
     tags: ["Med-Surg", "Pharmacology", "Maternal-Newborn", "Pediatrics"],
-    href: "/dashboards/rn-nursing?track=nursing",
+    href: "/subjects?track=rn",
     accentColor: "#0d9488",
     borderClass:
       "border-slate-200 dark:border-slate-700/80 hover:border-teal-500/70 dark:hover:border-[#2FD9C4]/60",
@@ -85,7 +85,7 @@ const tracks: TrackItem[] = [
     description:
       "Targeted practical nursing prep focusing on patient safety, nursing fundamentals, dosage calculations, med-surg care, and elder health with deep rationales.",
     tags: ["Fundamentals", "Dosage Calc", "Practical Med-Surg", "Gerontology"],
-    href: "/dashboards/lpn-nursing?track=nursing",
+    href: "/subjects?track=lpn",
     accentColor: "#059669",
     borderClass:
       "border-slate-200 dark:border-slate-700/80 hover:border-emerald-500/70 dark:hover:border-emerald-400/60",

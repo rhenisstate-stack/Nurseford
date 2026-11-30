@@ -46,7 +46,7 @@ const steps = [
     badgeBg: "bg-[#ff6b35]/15 text-[#ea580c] dark:text-[#ff8a65] border-[#ff6b35]/30",
     link: {
       label: "Start Practice Exams",
-      href: "/dashboards/rn-nursing",
+      href: "/subjects?track=rn",
     },
   },
   {
@@ -59,7 +59,7 @@ const steps = [
     badgeBg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
     link: {
       label: "Access Your Dashboard",
-      href: "/dashboards/rn-nursing",
+      href: "/subjects?track=rn",
     },
   },
   {

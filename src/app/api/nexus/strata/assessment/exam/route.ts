@@ -105,9 +105,18 @@ async function forwardToBackend(
       body: method !== "GET" ? JSON.stringify(body) : undefined,
     });
 
-    const responseBody: DynamicStrataResponse = await backendResponse.json().catch(() => ({
-      error: "Failed to Parse Backend Response ⚓",
-    }));
+    let responseBody: DynamicStrataResponse;
+    const rawText = await backendResponse.text();
+    try {
+      responseBody = JSON.parse(rawText);
+    } catch {
+      responseBody = {
+        error:
+          backendResponse.status === 404 || !backendResponse.ok
+            ? "Exam Not Found: The requested exam identifier does not exist or is invalid."
+            : "Failed to parse backend response.",
+      };
+    }
 
     // Normalize Backend Failures and Errors !
     if ('success' in responseBody && responseBody.success === false) {

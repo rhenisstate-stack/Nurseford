@@ -1,6 +1,6 @@
 /**
  * Formats course dropdown display names:
- * - "where there is rhemify replace with Exemplify"
+ * - "where there is rhemify replace with Examplify"
  * - "remove anything Rhenis only in courses drop down names"
  * - "instead of A-T change to ATI and instead of H-S change to HESI"
  * - Canonical order: "ATI Exam-RN starts followed by ATI Exam-LPN, then HESI Exam RN, then HESI EXAM PN, like that"
@@ -55,13 +55,13 @@ export function getCourseRank(courseName?: string | null): number {
     return 8;
   }
 
-  // 9. Exemplify Practice-RN
-  if (/exemplify/i.test(n) && /\brn\b/i.test(n)) {
+  // 9. Examplify Practice-RN
+  if (/(?:examplify|exemplify)/i.test(n) && /\brn\b/i.test(n)) {
     return 9;
   }
 
-  // 10. Exemplify Practice-PN
-  if (/exemplify/i.test(n) && /(?:lpn|pn)\b/i.test(n)) {
+  // 10. Examplify Practice-PN
+  if (/(?:examplify|exemplify)/i.test(n) && /(?:lpn|pn)\b/i.test(n)) {
     return 10;
   }
 
@@ -75,8 +75,8 @@ export function getCourseRank(courseName?: string | null): number {
     return 12;
   }
 
-  // 13. Exemplify Assessment / General Exemplify
-  if (/exemplify/i.test(n)) {
+  // 13. Examplify Assessment / General Examplify
+  if (/(?:examplify|exemplify)/i.test(n)) {
     return 13;
   }
 
@@ -105,11 +105,15 @@ export function formatCourseDropdownName(rawName?: string | null): string {
   if (!rawName || typeof rawName !== "string") return "";
   if (rawName === "All Courses" || rawName === "Course") return rawName;
 
-  // 1. Where there is rhemify / rhemplify replace with Exemplify (case-aware)
+  // 1. Where there is rhemify / rhemplify / exemplify replace with Examplify (case-aware)
   let name = rawName.replace(/rhem(?:p|pl|l)?ify/gi, (match) => {
-    if (match === match.toUpperCase()) return "EXEMPLIFY";
-    if (match[0] === match[0].toUpperCase()) return "Exemplify";
-    return "exemplify";
+    if (match === match.toUpperCase()) return "EXAMPLIFY";
+    if (match[0] === match[0].toUpperCase()) return "Examplify";
+    return "examplify";
+  }).replace(/exemplify/gi, (match) => {
+    if (match === match.toUpperCase()) return "EXAMPLIFY";
+    if (match[0] === match[0].toUpperCase()) return "Examplify";
+    return "examplify";
   });
 
   // 2. Remove anything Rhenis (case-insensitive)
@@ -227,19 +231,23 @@ export function formatCourseDropdownName(rawName?: string | null): string {
     "hesi exit exam-pn": "HESI Exit Exams-PN",
     "hesi exit exam pn": "HESI Exit Exams-PN",
 
-    // 9 & 10. Exemplify Practice (RN & PN)
-    "exemplify practice-rn": "Exemplify Practice-RN",
-    "exemplify practice rn": "Exemplify Practice-RN",
-    "rhemplify practice-rn": "Exemplify Practice-RN",
-    "rhemplify practice rn": "Exemplify Practice-RN",
-    "rhemify practice-rn": "Exemplify Practice-RN",
-    "rhemify practice rn": "Exemplify Practice-RN",
-    "exemplify practice-pn": "Exemplify Practice-PN",
-    "exemplify practice pn": "Exemplify Practice-PN",
-    "rhemplify practice-pn": "Exemplify Practice-PN",
-    "rhemplify practice pn": "Exemplify Practice-PN",
-    "rhemify practice-pn": "Exemplify Practice-PN",
-    "rhemify practice pn": "Exemplify Practice-PN",
+    // 9 & 10. Examplify Practice (RN & PN)
+    "examplify practice-rn": "Examplify Practice-RN",
+    "examplify practice rn": "Examplify Practice-RN",
+    "exemplify practice-rn": "Examplify Practice-RN",
+    "exemplify practice rn": "Examplify Practice-RN",
+    "rhemplify practice-rn": "Examplify Practice-RN",
+    "rhemplify practice rn": "Examplify Practice-RN",
+    "rhemify practice-rn": "Examplify Practice-RN",
+    "rhemify practice rn": "Examplify Practice-RN",
+    "examplify practice-pn": "Examplify Practice-PN",
+    "examplify practice pn": "Examplify Practice-PN",
+    "exemplify practice-pn": "Examplify Practice-PN",
+    "exemplify practice pn": "Examplify Practice-PN",
+    "rhemplify practice-pn": "Examplify Practice-PN",
+    "rhemplify practice pn": "Examplify Practice-PN",
+    "rhemify practice-pn": "Examplify Practice-PN",
+    "rhemify practice pn": "Examplify Practice-PN",
 
     // 11. General Exams
     "general exams": "General Exams",
@@ -251,11 +259,15 @@ export function formatCourseDropdownName(rawName?: string | null): string {
     "kap-lan exam": "KAP-LAN Exams",
     "kaplan exam": "KAP-LAN Exams",
 
-    // 13. Exemplify General / Assessment
-    "exemplify": "Exemplify",
-    "exemplify exams": "Exemplify Exams",
-    "exemplify exam": "Exemplify Exams",
-    "exemplify assessment": "Exemplify Assessment",
+    // 13. Examplify General / Assessment
+    "examplify": "Examplify",
+    "exemplify": "Examplify",
+    "examplify exams": "Examplify Exams",
+    "exemplify exams": "Examplify Exams",
+    "examplify exam": "Examplify Exams",
+    "exemplify exam": "Examplify Exams",
+    "examplify assessment": "Examplify Assessment",
+    "exemplify assessment": "Examplify Assessment",
   };
 
   const lower = name.toLowerCase();

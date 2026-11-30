@@ -24,8 +24,8 @@ import UserAccountDropdown from "@/components/common/user/UserAccountDropdown";
 import HeroVisualShowcase from "./HeroVisualShowcase";
 
 const pathButtons = [
-  { label: "RN Nursing Exams", href: "/dashboards/rn-nursing" },
-  { label: "LPN Nursing Exams", href: "/dashboards/lpn-nursing" },
+  { label: "RN Nursing Exams", href: "/subjects?track=rn" },
+  { label: "LPN Nursing Exams", href: "/subjects?track=lpn" },
   { label: "RN Exit Exams", href: "/dashboards/rn-nursing?track=exit" },
   { label: "LPN Exit Exams", href: "/dashboards/lpn-nursing?track=exit" },
 ];
@@ -150,7 +150,7 @@ export default function Hero() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-bold text-navy dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
-                            RN Nursing Subjects
+                            RN Nursing Exams
                           </span>
                           <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                         </div>
@@ -175,37 +175,12 @@ export default function Hero() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-bold text-navy dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
-                            LPN Nursing Subjects
+                            LPN Nursing Exams
                           </span>
                           <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                         </div>
                         <span className="text-xs text-slate-500 dark:text-slate-400 block truncate">
                           Explore LPN clinical courses & exams
-                        </span>
-                      </div>
-                    </Link>
-
-                    {/* All Subjects Option */}
-                    <Link
-                      href="/subjects?track=all"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleSelectTrack("/subjects?track=all");
-                      }}
-                      className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 transition-all cursor-pointer border-t border-slate-100 dark:border-white/10 mt-1 pt-2"
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                        <Sparkles className="w-5 h-5" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold text-navy dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                            All Subjects
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                        </div>
-                        <span className="text-xs text-slate-500 dark:text-slate-400 block truncate">
-                          Combined view across RN & LPN tracks
                         </span>
                       </div>
                     </Link>
@@ -250,10 +225,10 @@ export default function Hero() {
                     <div className="grid grid-cols-3 gap-2 text-center mb-3.5">
                       <div className="rounded-xl bg-blue-500/10 dark:bg-blue-500/15 p-2.5">
                         <span className="text-[10px] font-medium uppercase tracking-wide text-blue-700 dark:text-blue-300 block">
-                          Total Exams
+                          Attempted Exams
                         </span>
                         <span className="text-base font-bold text-blue-700 dark:text-blue-300">
-                          {progress.totalExams}
+                          {progress.attempted}
                         </span>
                       </div>
                       <div className="rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 p-2.5">
@@ -355,13 +330,13 @@ export default function Hero() {
               <Link
                 key={btn.label}
                 href={btn.href}
-                className="group flex items-center justify-between px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-2xs hover:shadow-md hover:border-emerald-500/60 hover:bg-emerald-500/10 active:bg-emerald-500/30 active:scale-[0.99] transition-all duration-200 cursor-pointer"
+                className="group flex items-center justify-between px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-emerald-500/40 dark:border-emerald-500/40 bg-emerald-500/30 dark:bg-emerald-500/30 shadow-2xs hover:shadow-md hover:border-emerald-500/70 hover:bg-emerald-500/40 dark:hover:bg-emerald-500/45 active:bg-emerald-500/50 active:scale-[0.99] transition-all duration-200 cursor-pointer backdrop-blur-xs"
               >
-                <span className="text-xs sm:text-[13px] font-bold tracking-wider uppercase text-navy dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors truncate">
+                <span className="text-xs sm:text-[13px] font-bold tracking-wider uppercase text-navy dark:text-white group-hover:text-emerald-950 dark:group-hover:text-emerald-200 transition-colors truncate">
                   {btn.label}
                 </span>
                 <ArrowRight
-                  className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-1 transition-all shrink-0 ml-1.5"
+                  className="w-4 h-4 text-emerald-700 dark:text-emerald-300 group-hover:text-emerald-900 dark:group-hover:text-emerald-100 group-hover:translate-x-1 transition-all shrink-0 ml-1.5"
                   strokeWidth={2}
                 />
               </Link>

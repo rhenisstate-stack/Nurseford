@@ -166,7 +166,9 @@ export default function CoursesPage() {
           const rawName = (item.name || item.title || "").trim();
           if (!rawName) continue;
 
-          const name = rawName.replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify");
+          const name = rawName
+            .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+            .replace(/exemplify/gi, "Examplify");
           const slug = item.slug || toSlug(name);
           const id = String(item.guidId || item.id || slug);
 
@@ -216,7 +218,7 @@ export default function CoursesPage() {
             id,
             guidId: item.guidId,
             name,
-            description: (item.description || item.summary || item.details || "").replace(/rhem(?:p|pl|l)?ify/gi, "Exemplify").trim(),
+            description: (item.description || item.summary || item.details || "").replace(/rhem(?:p|pl|l)?ify/gi, "Examplify").replace(/exemplify/gi, "Examplify").trim(),
             slug,
             programName,
             category: isExit ? "exit" : "core",

@@ -37,6 +37,7 @@ function LiveExamLayoutInner({ children }: { children: React.ReactNode }) {
       examCount={examCount}
       subCategories={subCategories}
       customTitle={customTitle}
+      programScope="lpn-nursing"
     >
       <LiveExamActionProvider key={examIdentifier || subCategories}>
         {children}
