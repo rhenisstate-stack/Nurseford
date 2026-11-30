@@ -1572,7 +1572,7 @@ export function SubjectExamsHierarchyPage({
                 <button
                   type="button"
                   onClick={() => handleCourseChange("all")}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[10px] min-[360px]:text-[10.5px] sm:text-xs font-semibold transition-all cursor-pointer ${
                     selectedCourseValue === "all"
                       ? "bg-white dark:bg-[#1E293B] text-teal-700 dark:text-[#2FD9C4] font-bold shadow-xs border border-slate-200/80 dark:border-slate-700"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -1589,7 +1589,7 @@ export function SubjectExamsHierarchyPage({
                     key={c.title}
                     type="button"
                     onClick={() => handleCourseChange(c.title)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[10px] min-[360px]:text-[10.5px] sm:text-xs font-semibold transition-all cursor-pointer ${
                       isSelected
                         ? "bg-white dark:bg-[#1E293B] text-teal-700 dark:text-[#2FD9C4] font-bold shadow-xs border border-slate-200/80 dark:border-slate-700"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"

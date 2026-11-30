@@ -745,38 +745,37 @@ export default function SubjectsCatalogView() {
               UNIFIED HEADER BAR: Track Title (Left) + Track Switcher Buttons (Right)
           ────────────────────────────────────────────────────────────────────────────────── */}
           {!isLoading && !error && filteredSubjects.length > 0 && (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 mb-3.5 sm:mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 mb-3.5 sm:mb-4">
               {/* Left: Active Track Title & Count */}
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                 {activeTrack === "rn" && (
                   <>
-                    <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 text-teal-600 dark:text-[#2FD9C4]" />
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white">
+                    <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 text-teal-600 dark:text-[#2FD9C4] shrink-0" />
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
                       RN Nursing Subjects
                     </h2>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-[#2FD9C4]">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-[#2FD9C4] shrink-0 whitespace-nowrap">
                       {rnSubjects.length + rnExitSubjects.length} subjects
                     </span>
                   </>
                 )}
                 {activeTrack === "lpn" && (
                   <>
-                    <Stethoscope className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-sky-400" />
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white">
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
                       LPN Nursing Subjects
                     </h2>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 shrink-0 whitespace-nowrap">
                       {lpnSubjects.length + lpnExitSubjects.length} subjects
                     </span>
                   </>
                 )}
                 {activeTrack === "all" && (
                   <>
-                    <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600 dark:text-purple-400" />
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white">
+                    <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-navy dark:text-white whitespace-nowrap shrink-0">
                       All Nursing Subjects
                     </h2>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 shrink-0 whitespace-nowrap">
                       {combinedSubjects.length + combinedExitSubjects.length} subjects
                     </span>
                   </>
@@ -788,7 +787,7 @@ export default function SubjectsCatalogView() {
                 <button
                   type="button"
                   onClick={() => handleTrackSwitch("rn")}
-                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeTrack === "rn"
                       ? "bg-emerald-500/30 text-emerald-950 dark:text-emerald-100 shadow-xs border border-emerald-500/40"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white active:bg-emerald-500/30"
@@ -810,7 +809,7 @@ export default function SubjectsCatalogView() {
                 <button
                   type="button"
                   onClick={() => handleTrackSwitch("lpn")}
-                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeTrack === "lpn"
                       ? "bg-emerald-500/30 text-emerald-950 dark:text-emerald-100 shadow-xs border border-emerald-500/40"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white active:bg-emerald-500/30"
@@ -832,7 +831,7 @@ export default function SubjectsCatalogView() {
                 <button
                   type="button"
                   onClick={() => handleTrackSwitch("all")}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeTrack === "all"
                       ? "bg-emerald-500/30 text-emerald-950 dark:text-emerald-100 shadow-xs border border-emerald-500/40"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white active:bg-emerald-500/30"
@@ -858,13 +857,13 @@ export default function SubjectsCatalogView() {
               COURSE TOGGLE BUTTONS (All Courses, ATI Exams-RN, Hesi Exams-RN, etc.)
           ────────────────────────────────────────────────────────────────────────────────── */}
           {!isLoading && !error && filteredSubjects.length > 0 && availableTrackCourses.length > 0 && (
-            <div className="mb-5 sm:mb-6">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="mb-4 sm:mb-6">
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 2xl:gap-2">
                 {/* All Courses Toggle Button */}
                 <button
                   type="button"
                   onClick={handleAllCoursesToggle}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1 2xl:px-3 2xl:py-1.5 rounded-lg sm:rounded-xl text-[10px] min-[360px]:text-[10.5px] sm:text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     isAllCoursesActive
                       ? activeTrack === "rn"
                         ? "bg-teal-600 text-white shadow-xs border border-teal-600 font-bold"
@@ -874,7 +873,7 @@ export default function SubjectsCatalogView() {
                       : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
-                  <BookOpen className="w-3.5 h-3.5" />
+                  <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   <span>All Courses</span>
                 </button>
 
@@ -886,7 +885,7 @@ export default function SubjectsCatalogView() {
                       key={course.displayName}
                       type="button"
                       onClick={() => handleCourseToggle(course)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1 2xl:px-3 2xl:py-1.5 rounded-lg sm:rounded-xl text-[10px] min-[360px]:text-[10.5px] sm:text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                         active
                           ? activeTrack === "rn"
                             ? "bg-teal-600 text-white shadow-xs border border-teal-600 font-bold"

@@ -72,10 +72,10 @@ export default function Hero() {
 
   return (
     <section className="relative overflow-hidden" style={{ backgroundColor: "var(--content-bg)" }}>
-      <div className="mx-auto w-full max-w-[1500px] px-6 sm:px-10 md:px-14 lg:px-20 xl:px-24 pt-[76px] sm:pt-[84px] md:pt-[92px] pb-4 sm:pb-6">
+      <div className="mx-auto w-full max-w-[1500px] px-4 sm:px-10 md:px-14 lg:px-20 xl:px-24 pt-[76px] sm:pt-[84px] md:pt-[92px] pb-4 sm:pb-6">
         
         {/* Two-Column on Desktop (lg+), Video-Behind-Text on Mobile (<lg) */}
-        <div className="relative overflow-visible rounded-3xl lg:rounded-none p-6 sm:p-10 lg:p-0 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-center mb-6 sm:mb-8 md:mb-10">
+        <div className="relative overflow-visible rounded-3xl lg:rounded-none p-4 sm:p-10 lg:p-0 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-center mb-6 sm:mb-8 md:mb-10">
           
           {/* Mobile-Only Background Backdrop (< lg) */}
           <div className="absolute inset-0 z-0 lg:hidden pointer-events-none overflow-hidden rounded-3xl">
@@ -115,18 +115,18 @@ export default function Hero() {
             </p>
 
             {/* Action CTA Buttons */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-4 max-w-md sm:max-w-none">
               {/* Start Practice Dropdown - Select RN or LPN Dashboard Subjects */}
-              <div className="relative inline-block text-left z-40" ref={practiceDropdownRef}>
+              <div className="relative text-left z-40" ref={practiceDropdownRef}>
                 <button
                   type="button"
                   onClick={() => setOpenPracticeDropdown((prev) => !prev)}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg text-sm sm:text-base font-semibold bg-[#0A2540] hover:bg-[#06182a] dark:bg-[#1E3A8A] dark:hover:bg-[#1d4ed8] text-white shadow-sm transition-all duration-200 cursor-pointer active:scale-[0.98]"
+                  className="w-full inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-6 py-2.5 sm:py-3 rounded-xl sm:rounded-lg text-xs sm:text-base font-semibold bg-[#0A2540] hover:bg-[#06182a] dark:bg-[#1E3A8A] dark:hover:bg-[#1d4ed8] text-white shadow-sm transition-all duration-200 cursor-pointer active:scale-[0.98] whitespace-nowrap"
                   aria-expanded={openPracticeDropdown}
                   aria-haspopup="true"
                 >
                   <span>Start Practice</span>
-                  <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${openPracticeDropdown ? "rotate-180" : ""}`} />
+                  <ChevronDown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-transform duration-200 ${openPracticeDropdown ? "rotate-180" : ""}`} />
                 </button>
 
                 {openPracticeDropdown && (
@@ -214,20 +214,20 @@ export default function Hero() {
               </div>
 
               {/* Track My Progress Dropdown */}
-              <div className="relative inline-block text-left z-40" ref={progressDropdownRef}>
+              <div className="relative text-left z-40" ref={progressDropdownRef}>
                 <button
                   type="button"
                   onClick={() => setOpenProgressDropdown((prev) => !prev)}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg text-sm sm:text-base font-semibold border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-navy dark:text-white shadow-sm transition-all duration-200 cursor-pointer active:scale-[0.98]"
+                  className="w-full inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-6 py-2.5 sm:py-3 rounded-xl sm:rounded-lg text-xs sm:text-base font-semibold border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-navy dark:text-white shadow-sm transition-all duration-200 cursor-pointer active:scale-[0.98] whitespace-nowrap"
                   aria-expanded={openProgressDropdown}
                   aria-haspopup="true"
                 >
                   <span>Track My Progress</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 </button>
 
                 {openProgressDropdown && (
-                  <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl border border-border dark:border-white/15 bg-white dark:bg-[#001326] p-4 sm:p-5 shadow-2xl ring-1 ring-black/10 dark:ring-white/10 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="absolute right-0 sm:left-auto sm:right-0 top-full mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl border border-border dark:border-white/15 bg-white dark:bg-[#001326] p-4 sm:p-5 shadow-2xl ring-1 ring-black/10 dark:ring-white/10 z-50 animate-in fade-in zoom-in-95 duration-150">
                     <div className="flex items-center justify-between pb-3 border-b border-border dark:border-white/10 mb-3.5">
                       <div className="flex items-center gap-2">
                         <div className="w-7 h-7 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
