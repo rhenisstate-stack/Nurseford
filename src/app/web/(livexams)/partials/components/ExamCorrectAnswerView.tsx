@@ -584,7 +584,7 @@ export function ExamCorrectAnswerView({
 
             <div
               className={`space-y-1.5 transition-all duration-300 ${
-                !isAnswerRevealed ? "filter blur-md select-none pointer-events-none opacity-30" : ""
+                !isAnswerRevealed ? "filter blur-sm select-none pointer-events-none opacity-50" : ""
               }`}
             >
               {formattedAnswers.map((item, idx) => (
@@ -626,7 +626,7 @@ export function ExamCorrectAnswerView({
 
             <div
               className={`clinical-rationale-body exhibit-content-body rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3.5 text-slate-800 dark:text-slate-200 leading-relaxed space-y-1.5 transition-all duration-300 ${
-                !isAnswerRevealed ? "filter blur-md select-none pointer-events-none opacity-30" : ""
+                !isAnswerRevealed ? "filter blur-sm select-none pointer-events-none opacity-50" : ""
               }`}
             >
               {rationales.map((rationale, idx) => (
@@ -648,7 +648,7 @@ export function ExamCorrectAnswerView({
             </div>
             <div
               className={`flex flex-wrap gap-4 transition-all duration-300 ${
-                !isAnswerRevealed ? "filter blur-md select-none pointer-events-none opacity-30" : ""
+                !isAnswerRevealed ? "filter blur-sm select-none pointer-events-none opacity-50" : ""
               }`}
             >
               {explanationImages.map((img, i) => (

@@ -671,45 +671,47 @@ export default function SubjectsCatalogView() {
     <Link
       key={sub.id + sub.courseId}
       href={sub.targetHref}
-      className="group relative flex flex-col justify-between rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-3 sm:p-3.5 hover:border-teal-500/80 hover:shadow-xs transition-all duration-150 hover:-translate-y-0.5 min-h-[96px]"
+      className="group relative flex flex-col justify-between rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-2.5 sm:p-3.5 hover:border-teal-500/80 hover:shadow-xs transition-all duration-150 hover:-translate-y-0.5 min-h-[90px] sm:min-h-[96px]"
     >
       <div>
-        <h3 className="font-serif text-sm sm:text-[14px] font-semibold text-navy dark:text-white group-hover:text-teal-600 dark:group-hover:text-[#2FD9C4] transition-colors leading-snug line-clamp-2">
+        <h3 className="font-serif text-[12.5px] min-[360px]:text-[13px] sm:text-[14px] font-semibold text-navy dark:text-white group-hover:text-teal-600 dark:group-hover:text-[#2FD9C4] transition-colors leading-snug line-clamp-2">
           {sub.name.replace(/rhenis\s*/gi, "").trim()}
         </h3>
 
         {/* Metadata: School, Year, Season */}
-        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-          {sub.school && (
-            <span className="inline-flex items-center gap-1 truncate max-w-[160px]">
-              <School className="w-3 h-3 text-blue-500" />
-              <span>{sub.school}</span>
-            </span>
-          )}
-          {sub.year && (
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-amber-500" />
-              <span>{sub.year}</span>
-            </span>
-          )}
-          {sub.season && (
-            <span className="inline-flex items-center gap-1">
-              <Sun className="w-3 h-3 text-purple-500" />
-              <span>{sub.season}</span>
-            </span>
-          )}
-        </div>
+        {(sub.school || sub.year || sub.season) && (
+          <div className="flex flex-wrap items-center gap-1 sm:gap-2 mt-1 sm:mt-1.5 text-[10px] sm:text-xs text-slate-500 dark:text-slate-400">
+            {sub.school && (
+              <span className="inline-flex items-center gap-0.5 sm:gap-1 truncate max-w-[120px]">
+                <School className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-blue-500 shrink-0" />
+                <span className="truncate">{sub.school}</span>
+              </span>
+            )}
+            {sub.year && (
+              <span className="inline-flex items-center gap-0.5 sm:gap-1">
+                <Calendar className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500 shrink-0" />
+                <span>{sub.year}</span>
+              </span>
+            )}
+            {sub.season && (
+              <span className="inline-flex items-center gap-0.5 sm:gap-1">
+                <Sun className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-500 shrink-0" />
+                <span>{sub.season}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="pt-2 mt-auto border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2">
+      <div className="pt-1.5 sm:pt-2 mt-auto border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs">
+        <div className="flex items-center gap-1 sm:gap-2">
           {sub.examCount > 0 && (
-            <span className="font-bold text-teal-700 dark:text-[#2FD9C4]">
+            <span className="font-bold text-teal-700 dark:text-[#2FD9C4] whitespace-nowrap">
               {sub.examCount} exams
             </span>
           )}
         </div>
-        <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-200 group-hover:text-teal-600 dark:group-hover:text-[#2FD9C4] transition-all">
+        <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-200 group-hover:text-teal-600 dark:group-hover:text-[#2FD9C4] transition-all whitespace-nowrap">
           <span>Practice</span>
         </span>
       </div>
@@ -783,7 +785,7 @@ export default function SubjectsCatalogView() {
               </div>
 
               {/* Right: Track Toggle Buttons */}
-              <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs shrink-0 self-start md:self-auto">
+              <div className="inline-flex max-w-full overflow-x-auto no-scrollbar p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs shrink-0 self-start md:self-auto">
                 <button
                   type="button"
                   onClick={() => handleTrackSwitch("rn")}
@@ -905,7 +907,7 @@ export default function SubjectsCatalogView() {
 
           {/* Loading State */}
           {isLoading && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
               {[1, 2, 3, 4, 5, 6].map((idx) => (
                 <div
                   key={idx}
@@ -983,7 +985,7 @@ export default function SubjectsCatalogView() {
                     <>
                       {/* RN Core Subjects */}
                       {rnSubjects.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                           {rnSubjects.map(renderSubjectCard)}
                         </div>
                       )}
@@ -998,7 +1000,7 @@ export default function SubjectsCatalogView() {
                             </h2>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                             {rnExitSubjects.map(renderSubjectCard)}
                           </div>
                         </section>
@@ -1030,7 +1032,7 @@ export default function SubjectsCatalogView() {
                     <>
                       {/* LPN Core Subjects */}
                       {lpnSubjects.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                           {lpnSubjects.map(renderSubjectCard)}
                         </div>
                       )}
@@ -1045,7 +1047,7 @@ export default function SubjectsCatalogView() {
                             </h2>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                             {lpnExitSubjects.map(renderSubjectCard)}
                           </div>
                         </section>
@@ -1077,7 +1079,7 @@ export default function SubjectsCatalogView() {
                     <>
                       {/* Combined Core Subjects (RN & LPN Combined into unified cards) */}
                       {combinedSubjects.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                           {combinedSubjects.map(renderSubjectCard)}
                         </div>
                       )}
@@ -1092,7 +1094,7 @@ export default function SubjectsCatalogView() {
                             </h2>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                             {combinedExitSubjects.map(renderSubjectCard)}
                           </div>
                         </section>

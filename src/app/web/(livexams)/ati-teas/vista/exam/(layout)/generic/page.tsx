@@ -1672,10 +1672,10 @@ export default function LiveExamPage() {
               })()}
             </div>
 
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 flex-wrap">
               <span>Total Questions: <span className="font-bold text-slate-900 dark:text-white">{flatTotal}</span></span>
               {isSubscribed && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30 shrink-0">
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Full Access
                 </span>
@@ -1684,13 +1684,13 @@ export default function LiveExamPage() {
           </div>
 
           {/* Center: Brand Favicon & Name Placeholder */}
-          <div className="flex items-center justify-center shrink-0">
+          <div className="flex items-center justify-center shrink-0 self-start pt-0.5 sm:pt-1 -translate-y-1 sm:-translate-y-1.5">
             <Link
               href="/"
               title="Return to Home"
-              className="inline-flex items-center gap-2 group cursor-pointer hover:opacity-90 transition-opacity duration-150"
+              className="inline-flex items-center gap-1.5 sm:gap-2 group cursor-pointer hover:opacity-90 transition-opacity duration-150"
             >
-              <div className="relative w-6 h-6 sm:w-7 sm:h-7 shrink-0 group-hover:scale-105 transition-transform">
+              <div className="relative w-5 h-5 sm:w-6 sm:h-6 shrink-0 group-hover:scale-105 transition-transform">
                 <Image
                   src="/logo/logo.webp"
                   alt="PubNurse"
@@ -1698,7 +1698,7 @@ export default function LiveExamPage() {
                   className="object-contain"
                 />
               </div>
-              <span className="font-serif font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
+              <span className="font-serif font-bold text-sm sm:text-base text-slate-900 dark:text-white tracking-tight group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
                 Pub<span className="text-teal-600 dark:text-teal-400">Nurse</span>
               </span>
             </Link>
