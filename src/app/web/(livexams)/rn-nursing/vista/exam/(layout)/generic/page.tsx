@@ -923,113 +923,11 @@ function QuestionNavigatorModal({
 // LIVE EXAM PAGE
 // ─────────────────────────────────────────────────────────────────────────────
 
-const DEV_MOCK_SESSION = {
-  exam: {
-    id: 999,
-    guidId: "f5b6a158-9a1c-41ab-a662-45e1d5d93a6b",
-    title: "NSG521 Fundamentals & Health Assessment Final Exam 2026",
-    assessmentName: "Fundamentals & Health Assessment",
-    subjectName: "RN Nursing",
-    season: "Final",
-    year: "2026",
-    attemptsAllowed: 10,
-    selectedMode: "Practice",
-    questionsCount: 58,
-    timeDuration: 7200,
-  },
-  sections: [
-    {
-      id: 1,
-      guidId: "sec-1",
-      name: "Client Care & Assessment",
-      questions: [
-        {
-          id: 101,
-          guidId: "q-101",
-          type: "casebasedmultipleselect",
-          questionType: "casebasedmultipleselect",
-          questionText: "A nurse is caring for a client.",
-          metaQuestionText: "Which other recommendation(s) could the nurse give to help the client have better sleep? Select all that apply.",
-          questionContents: [
-            {
-              id: 1,
-              title: "History and Physical",
-              description: "<p>Client is a 36-year-old female who is in the clinic today for insomnia. She reports that she started having trouble sleeping 2 years ago after her father's death. Has no medical problems and has never had surgery. Takes an oral contraceptive and a multivitamin daily. Does not smoke but drinks 1 to 2 glasses of wine every evening.</p>",
-              prerequisites: "CaseBasedData"
-            },
-            {
-              id: 2,
-              title: "Nurses' Notes",
-              description: "<p>Client appears fatigued with dark circles under eyes. Oriented x 4. Expresses frustration regarding daytime grogginess.</p>",
-              prerequisites: "CaseBasedData"
-            },
-            {
-              id: 3,
-              title: "Vital signs",
-              description: "<p>BP 118/76 mmHg, HR 72 bpm, RR 16/min, Temp 98.4°F, SpO2 99% on room air.</p>",
-              prerequisites: "CaseBasedData"
-            },
-            {
-              id: 4,
-              title: "Orders",
-              description: "<p>Sleep hygiene counseling. Sleep diary for 2 weeks. Follow up in 1 month.</p>",
-              prerequisites: "CaseBasedData"
-            }
-          ],
-          questionOptions: [
-            { id: 1, option: "Avoid alcohol in the evening", answerContent: "Avoid alcohol in the evening", primaryText: "Avoid alcohol in the evening" },
-            { id: 2, option: "Avoid naps", answerContent: "Avoid naps", primaryText: "Avoid naps" },
-            { id: 3, option: "Watch television in bed to fall asleep", answerContent: "Watch television in bed to fall asleep", primaryText: "Watch television in bed to fall asleep" },
-            { id: 4, option: "Exercise in the evening", answerContent: "Exercise in the evening", primaryText: "Exercise in the evening" },
-            { id: 5, option: "Try to go to bed and awaken at the same time every day", answerContent: "Try to go to bed and awaken at the same time every day", primaryText: "Try to go to bed and awaken at the same time every day" },
-          ],
-          questionCorrectAnswers: [
-            { id: 1, questionOptionId: 1, isCorrect: true },
-            { id: 2, questionOptionId: 2, isCorrect: true },
-            { id: 5, questionOptionId: 5, isCorrect: true }
-          ]
-        },
-        {
-          id: 102,
-          guidId: "q-102",
-          type: "singlechoice",
-          questionType: "singlechoice",
-          questionText: "The nurse is reviewing the client's lab results.",
-          metaQuestionText: "Which electrolyte imbalance should the nurse prioritize reporting to the primary care provider?",
-          questionOptions: [
-            { id: 11, option: "Sodium 138 mEq/L", answerContent: "Sodium 138 mEq/L", primaryText: "Sodium 138 mEq/L" },
-            { id: 12, option: "Potassium 2.9 mEq/L", answerContent: "Potassium 2.9 mEq/L", primaryText: "Potassium 2.9 mEq/L" },
-            { id: 13, option: "Chloride 101 mEq/L", answerContent: "Chloride 101 mEq/L", primaryText: "Chloride 101 mEq/L" },
-            { id: 14, option: "Calcium 9.2 mg/dL", answerContent: "Calcium 9.2 mg/dL", primaryText: "Calcium 9.2 mg/dL" },
-          ],
-          questionCorrectAnswers: [
-            { id: 12, questionOptionId: 12, isCorrect: true }
-          ]
-        }
-      ]
-    }
-  ],
-  examActions: []
-};
-
 export default function LiveExamPage() {
-  const liveCtx = useLiveStrataExamContext();
-  const [isDevPreview, setIsDevPreview] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.location.search.includes("dev_preview=1")) {
-      setIsDevPreview(true);
-    }
-  }, []);
-
-  const error = isDevPreview ? null : liveCtx.error;
-  const loading = isDevPreview ? false : liveCtx.loading;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const examSession = (isDevPreview && !liveCtx.examSession) ? (DEV_MOCK_SESSION as any) : liveCtx.examSession;
-
+  const { examSession, loading, error } = useLiveStrataExamContext();
   const { user } = useCurrentSystemUser();
-  const userName = isDevPreview ? "MACHOKOMBO" : (user?.userName?.trim() || getUsernameCookie() || "Guest");
-  const userInitial = (userName.charAt(0) || "M").toUpperCase();
+  const userName = user?.userName?.trim() || getUsernameCookie() || "Guest";
+  const userInitial = (userName.charAt(0) || "G").toUpperCase();
 
   const storageKey = examSession?.exam?.guidId
     ? `dynamic_live_exam_current_question_position_${examSession.exam.guidId}`
@@ -1069,7 +967,7 @@ export default function LiveExamPage() {
   // Same check used on the landing/subjects pages (active sub for this program segment)
   const parentName = programSlug.toUpperCase().replace(/-/g, "_");
   const myActiveSubscription = useMyActiveSubscription(parentName);
-  const isSubscribed = isDevPreview || hookSubscribed || Boolean(myActiveSubscription);
+  const isSubscribed = hookSubscribed || Boolean(myActiveSubscription);
   const packagesHref = `/dashboards/${programSlug}/vista/subscriptions/items`;
 
   useEffect(() => {
@@ -1918,17 +1816,17 @@ export default function LiveExamPage() {
                       {avatarSrc ? (
                         <Image
                           src={avatarSrc}
-                          alt={isDevPreview ? "MACHOKOMBO" : (uName || userName || "User")}
+                          alt={uName || userName || "User"}
                           width={24}
                           height={24}
                           className="object-cover w-full h-full"
                         />
                       ) : (
-                        isDevPreview ? "M" : (uInitial || userInitial || "U")
+                        uInitial || userInitial || "U"
                       )}
                     </div>
                     <span className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-200 uppercase tracking-wide truncate max-w-[100px] sm:max-w-[160px]">
-                      {isDevPreview ? "MACHOKOMBO" : (uName || userName)}
+                      {uName || userName}
                     </span>
                     <FiChevronDown
                       className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""

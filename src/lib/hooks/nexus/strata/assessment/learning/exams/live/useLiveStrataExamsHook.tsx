@@ -739,11 +739,6 @@ export const useLiveStrataExam = ({
   useEffect(() => {
     if (!examIdentifier && !subCategories) return;
 
-    if (typeof window !== "undefined" && window.location.search.includes("dev_preview=1")) {
-      setLoading(false);
-      return;
-    }
-
     const fetchExam = async () => {
       try {
         setLoading(true);
