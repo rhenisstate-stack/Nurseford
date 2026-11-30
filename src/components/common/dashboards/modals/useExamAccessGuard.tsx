@@ -154,7 +154,8 @@ export function useExamAccessGuard(slug: string, panelName: string, defaultRedir
       }
       if (!user) return setReason("login");
       if (!isEmailVerified) return setReason("verify");
-      if (needsSubscription && !hasActiveSubscription) return setReason("subscribe");
+      // Allow logged-in users to take their 10 free practice questions before subscribing
+      if (needsSubscription && !hasActiveSubscription && !targetRedirectUrl) return setReason("subscribe");
       onPass();
     },
     [loading, subscriptionsLoading, user, isEmailVerified, hasActiveSubscription]

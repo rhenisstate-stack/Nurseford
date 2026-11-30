@@ -1078,17 +1078,24 @@ export default function LiveExamPage() {
   }, [examSession]);
   const flatTotal = flat.length;
 
-  // Allowed max index: if not subscribed and subscriptions finished loading, limit preview to 0
+  // Allowed max index:
+  // - Subscribed: full access
+  // - Logged-in & not subscribed: 10 free questions (index 0 to 9, so allowedMaxIndex = 9)
+  // - Guest (not logged in): no free questions beyond question 1, prompt to log in
   const allowedMaxIndex = useMemo(() => {
     if (!isSubscribed && !subscriptionsLoading) {
+      if (!isGuest) {
+        return Math.min(9, flatTotal > 0 ? flatTotal - 1 : 0);
+      }
       return 0;
     }
     return flatTotal > 0 ? flatTotal - 1 : 0;
-  }, [flatTotal, isSubscribed, subscriptionsLoading]);
+  }, [flatTotal, isSubscribed, subscriptionsLoading, isGuest]);
 
   const registeredLimitCount = useMemo(() => {
-    return isSubscribed || subscriptionsLoading ? flatTotal : 1;
-  }, [flatTotal, isSubscribed, subscriptionsLoading]);
+    if (isSubscribed || subscriptionsLoading) return flatTotal;
+    return !isGuest ? Math.min(10, flatTotal) : 1;
+  }, [flatTotal, isSubscribed, subscriptionsLoading, isGuest]);
 
   // Set in-progress markers in storage on exam load
   useEffect(() => {
@@ -1342,14 +1349,18 @@ export default function LiveExamPage() {
       if (!examSession?.exam) return;
     }
     if (!subscriptionsLoading && !isSubscribed && currentIndex >= allowedMaxIndex) {
-      setShowSubscriptionModal(true);
+      if (isGuest) {
+        setShowLoginModal(true);
+      } else {
+        setShowSubscriptionModal(true);
+      }
       return;
     }
     const maxTotal = typeof total === "number" && total > 0 ? total : flatTotal;
     const cappedLimit = !subscriptionsLoading && !isSubscribed ? allowedMaxIndex : maxTotal - 1;
 
     setCurrentIndex((i) => Math.min(cappedLimit, i + 1));
-  }, [flatTotal, examSession?.exam, isSubscribed, subscriptionsLoading, currentIndex, allowedMaxIndex]);
+  }, [flatTotal, examSession?.exam, isSubscribed, subscriptionsLoading, currentIndex, allowedMaxIndex, isGuest]);
 
   // Listen for navigation window events
   useEffect(() => {
@@ -1364,7 +1375,11 @@ export default function LiveExamPage() {
       }
       const idx = (e as CustomEvent<{ index: number }>).detail.index;
       if (!subscriptionsLoading && !isSubscribed && idx > allowedMaxIndex) {
-        setShowSubscriptionModal(true);
+        if (isGuest) {
+          setShowLoginModal(true);
+        } else {
+          setShowSubscriptionModal(true);
+        }
         return;
       }
       const cappedLimit = !subscriptionsLoading && !isSubscribed ? allowedMaxIndex : flatTotal - 1;
@@ -1730,12 +1745,16 @@ export default function LiveExamPage() {
                 Questions Left: <span className="font-bold text-teal-600 dark:text-teal-400">{questionsRemaining}</span>
                 <span className="text-slate-400 dark:text-slate-500 font-normal"> of {flatTotal}</span>
               </span>
-              {isSubscribed && (
+              {isSubscribed ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Full Access
                 </span>
-              )}
+              ) : !isGuest ? (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
+                  10 Free Questions
+                </span>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-1 text-[11px] whitespace-nowrap">
@@ -1768,12 +1787,16 @@ export default function LiveExamPage() {
 
             <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 flex-wrap">
               <span>Total Questions: <span className="font-bold text-slate-900 dark:text-white">{flatTotal}</span></span>
-              {isSubscribed && (
+              {isSubscribed ? (
                 <span className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Full Access
                 </span>
-              )}
+              ) : !isGuest ? (
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
+                  10 Free Questions
+                </span>
+              ) : null}
             </div>
           </div>
 
@@ -2539,7 +2562,9 @@ export default function LiveExamPage() {
               Upgrade To Unlock Full Access
             </h3>
             <p className="text-sm text-slate-600 dark:text-slate-300 mb-5">
-              You need an active subscription to unlock all {flatTotal} questions in this exam.
+              {!isGuest
+                ? `You have reached the limit of your 10 free practice questions. Subscribe to unlock all ${flatTotal} questions in this exam.`
+                : `You need an active subscription to unlock all ${flatTotal} questions in this exam.`}
             </p>
             <button
               type="button"
