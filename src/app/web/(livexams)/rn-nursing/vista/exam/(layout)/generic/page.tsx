@@ -1756,8 +1756,101 @@ export default function LiveExamPage() {
       {/* ─────────────────────────────────────────────────────────────────── */}
       {/* 1. TOP HEADER (ROW 1: EXAM INFO, CENTERED BRAND FAVICON & NAME, STATS/USER) */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      <header className="relative z-50 w-full bg-[#EBF1FA] dark:bg-[#071321] text-slate-900 dark:text-slate-100 px-4 sm:px-8 py-1.5 sm:py-2 border-b border-blue-200/60 dark:border-white/10 transition-colors">
-        <div className="max-w-[1440px] mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+      <header className="relative z-50 w-full bg-[#EBF1FA] dark:bg-[#071321] text-slate-900 dark:text-slate-100 px-3 sm:px-8 py-1.5 sm:py-2 border-b border-blue-200/60 dark:border-white/10 transition-colors">
+        {/* Mobile Header (< md) */}
+        <div className="flex md:hidden flex-col gap-1 w-full max-w-[1440px] mx-auto">
+          {/* Row 1: Brand Icon on Left + Exam Title (takes rest of row) + User Account */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Link
+                href="/"
+                title="Return to Home"
+                className="inline-flex items-center gap-1.5 shrink-0 group cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                <div className="relative w-5 h-5 shrink-0 group-hover:scale-105 transition-transform">
+                  <Image
+                    src="/logo/logo.webp"
+                    alt="PubNurse"
+                    fill
+                    className="object-contain"
+                  />
+                </div>
+                <span className="font-serif font-bold text-sm text-slate-900 dark:text-white tracking-tight">
+                  Pub<span className="text-teal-600 dark:text-teal-400">Nurse</span>
+                </span>
+              </Link>
+
+              <span className="text-slate-300 dark:text-slate-700 shrink-0">|</span>
+
+              <span className="font-bold text-xs text-slate-800 dark:text-slate-200 tracking-tight truncate flex-1 min-w-0">
+                {examSession?.exam?.title || "Exam"}
+              </span>
+            </div>
+
+            {/* Right: User Dropdown */}
+            <div className="shrink-0 flex items-center gap-1">
+              <UserAccountDropdown
+                currentDashboard={programSlug}
+                align="right"
+                customTrigger={({ isOpen, toggle, userName: uName, userInitial: uInitial, avatarSrc }) => (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    className="group inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer text-left"
+                    aria-expanded={isOpen}
+                    title="Account Menu"
+                  >
+                    <div className="w-5 h-5 rounded-full overflow-hidden flex items-center justify-center bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-[10px] font-bold shrink-0 border border-teal-300/60 dark:border-teal-700/60">
+                      {avatarSrc ? (
+                        <Image
+                          src={avatarSrc}
+                          alt={uName || userName || "User"}
+                          width={20}
+                          height={20}
+                          className="object-cover w-full h-full"
+                        />
+                      ) : (
+                        uInitial || userInitial || "U"
+                      )}
+                    </div>
+                    <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 uppercase tracking-wide truncate max-w-[75px]">
+                      {uName || userName}
+                    </span>
+                    <FiChevronDown
+                      className={`w-3 h-3 text-slate-500 dark:text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                )}
+              />
+            </div>
+          </div>
+
+          {/* Row 2: Questions Left & Total + Full Access Badge (Left) | Time Left (Right) */}
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-400 pt-0.5 border-t border-blue-200/40 dark:border-white/5">
+            <div className="flex items-center gap-1.5">
+              <span>
+                Questions Left: <span className="font-bold text-teal-600 dark:text-teal-400">{questionsRemaining}</span>
+                <span className="text-slate-400 dark:text-slate-500 font-normal"> of {flatTotal}</span>
+              </span>
+              {isSubscribed && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30 shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Full Access
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1 text-[11px] whitespace-nowrap">
+              <span>Time:</span>
+              <span className="text-red-600 dark:text-red-400 font-bold font-mono inline-block">
+                {totalSeconds > 0 ? formatCountdown(secondsLeft) : "Untimed"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop Header (md+) */}
+        <div className="hidden md:grid max-w-[1440px] mx-auto grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
           {/* Left: Exam Title & Total Questions */}
           <div className="min-w-0 flex flex-col justify-center space-y-0.5">
             <div className="flex items-center gap-2 min-w-0">
