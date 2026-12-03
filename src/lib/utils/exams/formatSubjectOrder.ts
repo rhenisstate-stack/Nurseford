@@ -137,11 +137,33 @@ export function getSubjectRank(subjectName?: string | null): number {
   return 50;
 }
 
-export function compareSubjects(aName?: string | null, bName?: string | null): number {
+import { extractExamYear } from "./extractExamYear";
+
+export interface SubjectSortMeta {
+  year?: number | string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export function compareSubjects(
+  aName?: string | null,
+  bName?: string | null,
+  aMeta?: SubjectSortMeta,
+  bMeta?: SubjectSortMeta
+): number {
   const rankA = getSubjectRank(aName);
   const rankB = getSubjectRank(bName);
   if (rankA !== rankB) return rankA - rankB;
-  return (aName || "").localeCompare(bName || "");
+
+  const yrA = extractExamYear(aName, null, aMeta?.year, aMeta?.createdAt) ?? 0;
+  const yrB = extractExamYear(bName, null, bMeta?.year, bMeta?.createdAt) ?? 0;
+  if (yrA !== yrB) return yrB - yrA;
+
+  const timeA = new Date(aMeta?.updatedAt || aMeta?.createdAt || 0).getTime() || 0;
+  const timeB = new Date(bMeta?.updatedAt || bMeta?.createdAt || 0).getTime() || 0;
+  if (timeA !== timeB) return timeB - timeA;
+
+  return (bName || "").localeCompare(aName || "");
 }
 
 export default compareSubjects;

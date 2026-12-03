@@ -20,6 +20,9 @@ export interface BackendSubject {
   coursesCount?: number;
   examCount?: number;
   questionCount?: number;
+  year?: number | string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
   subCategories?: DashboardSubCategory[];
 }
 

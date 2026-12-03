@@ -16,7 +16,10 @@ import {
 } from "lucide-react";
 import { useCurrentSystemUser } from "@/lib/hooks/users/account/current/useCurrentSystemUser";
 import { useDiscreteDominionSubscriptionPackages } from "@/lib/hooks/nexus/subscription/packages/dicreate/useDiscreteDominionSubscriptionPackages";
-import { isUserSubscribedToTrack } from "@/components/common/navbar/NavbarSubscriptionTag";
+import {
+  ProgramSubscriptionDisclaimerModal,
+  useProgramSubscriptionSummary,
+} from "@/components/common/dashboards/modals/ProgramSubscriptionDisclaimerModal";
 import { useCoursesFilter } from "@/lib/contexts/courses/CoursesFilterContext";
 import { useLeftSidebar } from "@/lib/contexts/panel/layout/includes/sidebar/LeftSidebarContext";
 import { setAvailableSchools } from "@/lib/data/nursingSchools";
@@ -163,23 +166,6 @@ export default function SubjectsCatalogView() {
   const isMountedRef = useRef(true);
   const router = useRouter();
 
-  // Authentication & Subscription state for track disclaimer popup
-  const { user, authenticated, loading: userLoading } = useCurrentSystemUser();
-  const signedIn = !userLoading && authenticated && !!user;
-  const { filteredSubscriptionPackages, loading: subsLoading } = useDiscreteDominionSubscriptionPackages({
-    page: 1,
-    perPage: 100,
-  });
-
-  const isRnSubscribed = useMemo(
-    () => isUserSubscribedToTrack(filteredSubscriptionPackages, "rn-nursing"),
-    [filteredSubscriptionPackages]
-  );
-  const isLpnSubscribed = useMemo(
-    () => isUserSubscribedToTrack(filteredSubscriptionPackages, "lpn-nursing"),
-    [filteredSubscriptionPackages]
-  );
-
   const searchParams = useSearchParams();
   const trackParam = searchParams?.get("track");
 
@@ -188,6 +174,31 @@ export default function SubjectsCatalogView() {
     if (trackParam === "lpn") return "lpn";
     return "rn";
   });
+
+  // Authentication & Subscription state for subject-level disclaimer popup
+  const { user, authenticated, loading: userLoading } = useCurrentSystemUser();
+  const signedIn = !userLoading && authenticated && !!user;
+  const { filteredSubscriptionPackages, loading: subsLoading } = useDiscreteDominionSubscriptionPackages({
+    page: 1,
+    perPage: 100,
+  });
+
+  const activePanelSlug = activeTrack === "lpn" ? "lpn-nursing" : "rn-nursing";
+  const activeProgramTitle = activeTrack === "lpn" ? "LPN Nursing" : "RN Nursing";
+  const [dismissedTracks, setDismissedTracks] = useState<Record<string, boolean>>({});
+
+  const { hasCurrentSubscription, otherSubscriptions } = useProgramSubscriptionSummary({
+    signedIn,
+    packages: filteredSubscriptionPackages,
+    subsLoading,
+    currentPanelSlug: activePanelSlug,
+  });
+
+  const showProgramDisclaimer =
+    signedIn &&
+    !subsLoading &&
+    !hasCurrentSubscription &&
+    !dismissedTracks[activePanelSlug];
 
   // Sync active track from URL query parameter ?track=rn | lpn
   useEffect(() => {
@@ -541,9 +552,9 @@ export default function SubjectsCatalogView() {
         });
       });
 
-      // Dynamic Sort: Guaranteed clinical curriculum ordering (Med-Surg, Pediatrics, Maternal, Mental Health, Fundamentals, Pharmacology...)
+      // Dynamic Sort: Guaranteed clinical curriculum ordering (Med-Surg, Pediatrics, Maternal, ... latest year first within rank)
       return merged.sort((a, b) => {
-        const subDiff = compareSubjects(a.name, b.name);
+        const subDiff = compareSubjects(a.name, b.name, a, b);
         if (subDiff !== 0) return subDiff;
         const diff = (b.examCount || 0) - (a.examCount || 0);
         if (diff !== 0) return diff;
@@ -553,7 +564,7 @@ export default function SubjectsCatalogView() {
 
     const sortByDynamicRank = (list: UnifiedSubject[]) =>
       [...list].sort((a, b) => {
-        const subDiff = compareSubjects(a.name, b.name);
+        const subDiff = compareSubjects(a.name, b.name, a, b);
         if (subDiff !== 0) return subDiff;
         const diff = (b.examCount || 0) - (a.examCount || 0);
         if (diff !== 0) return diff;
@@ -1052,6 +1063,23 @@ export default function SubjectsCatalogView() {
           )}
         </div>
       </div>
+
+      <ProgramSubscriptionDisclaimerModal
+        isOpen={showProgramDisclaimer}
+        currentProgramName={activeProgramTitle}
+        packagesHref={`/dashboards/${activePanelSlug}/vista/subscriptions/items`}
+        otherSubscriptions={otherSubscriptions}
+        onContinueExploring={() =>
+          setDismissedTracks((prev) => ({ ...prev, [activePanelSlug]: true }))
+        }
+        onSwitchTarget={(target) => {
+          if (target.slug === "rn-nursing" || target.slug === "lpn-nursing") {
+            handleTrackSwitch(target.slug === "lpn-nursing" ? "lpn" : "rn");
+          } else {
+            router.push(target.href);
+          }
+        }}
+      />
     </>
   );
 }

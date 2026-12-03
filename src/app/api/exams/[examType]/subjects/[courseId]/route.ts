@@ -94,6 +94,9 @@ interface BackendSubjectItem {
   coursesCount?: number;
   unitsCount?: number;
   examsCount?: number;
+  year?: number | string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
   order?: number | string;
   rank?: number | string;
   position?: number | string;
@@ -230,6 +233,8 @@ export async function GET(
     dynamicPage: "1",
     dynamicPerPage: "100",
     dynamicSearch: "",
+    dynamicSortColumn: "updatedAt",
+    dynamicSortDirection: "desc",
   });
 
   try {
@@ -275,8 +280,8 @@ export async function GET(
       return true;
     });
 
-    // Dynamic canonical clinical curriculum sorting
-    items.sort((a, b) => compareSubjects(a.name, b.name));
+    // Dynamic canonical clinical curriculum sorting (latest year/timestamp first within rank)
+    items.sort((a, b) => compareSubjects(a.name, b.name, a, b));
 
     // Look up courseName dynamically from backend first, cache, then fallback
     let courseName = courseNameCache.get(effectiveCourseId) || "";
@@ -402,11 +407,14 @@ export async function GET(
         order: getSubjectRank(name),
         examCount: live.examCount,
         questionCount: live.questionCount,
+        year: c.year ?? null,
+        createdAt: c.createdAt ?? null,
+        updatedAt: c.updatedAt ?? null,
         subCategories: live.subCategories,
       };
     });
 
-    subjects.sort((a, b) => compareSubjects(a.name, b.name));
+    subjects.sort((a, b) => compareSubjects(a.name, b.name, a, b));
 
     // Return all subjects assigned to this course, with dynamic exam counts attached
     const finalSubjects = subjects.length > 0 ? subjects : [];

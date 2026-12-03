@@ -63,6 +63,52 @@ interface ExamQuestionCountSource {
 }
 
 const subjectExamsHierarchyClientCache = new Map<string, SubjectExamsHierarchyCacheItem>();
+let allSubjectsCourseLookupPromise: Promise<Map<string, string>> | null = null;
+let allSubjectsCourseLookupCache: Map<string, string> | null = null;
+
+function fetchAllSubjectsCourseLookup(): Promise<Map<string, string>> {
+  if (allSubjectsCourseLookupCache) {
+    return Promise.resolve(allSubjectsCourseLookupCache);
+  }
+  if (allSubjectsCourseLookupPromise) {
+    return allSubjectsCourseLookupPromise;
+  }
+  allSubjectsCourseLookupPromise = fetch("/api/exams/all-subjects", { cache: "force-cache" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      const map = new Map<string, string>();
+      const list = Array.isArray(data?.subjects) ? data.subjects : [];
+      for (const s of list) {
+        const cName = typeof s?.courseName === "string" ? s.courseName.trim() : "";
+        if (!cName) continue;
+        if (s?.id !== undefined && s?.id !== null) {
+          map.set(String(s.id).trim().toLowerCase(), cName);
+        }
+        if (s?.guidId) {
+          map.set(String(s.guidId).trim().toLowerCase(), cName);
+        }
+      }
+      if (map.size > 0) {
+        allSubjectsCourseLookupCache = map;
+      }
+      return map;
+    })
+    .catch(() => new Map<string, string>())
+    .finally(() => {
+      allSubjectsCourseLookupPromise = null;
+    });
+
+  return allSubjectsCourseLookupPromise;
+}
+
+const COURSE_TAG_STYLES: Record<string, string> = {
+  ati: "bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/60",
+  hesi: "bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/60",
+  kaplan: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60",
+  examplify: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60",
+  general: "bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60",
+  unknown: "bg-slate-100 text-slate-700 border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+};
 
 function extractExamQuestionCount(e: ExamQuestionCountSource): number {
   if (typeof e.questionsCount === "number" && e.questionsCount > 0) return e.questionsCount;
@@ -435,15 +481,35 @@ export function SubjectExamsHierarchyPage({
     return completedSet;
   }, [allResults, nominalExams]);
 
+  const [subjectCourseMap, setSubjectCourseMap] = useState<Map<string, string>>(
+    () => allSubjectsCourseLookupCache ?? new Map()
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAllSubjectsCourseLookup().then((map) => {
+      if (!cancelled && map.size > 0) {
+        setSubjectCourseMap(map);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const getCourseTitleForSubId = useCallback(
     (sId: string): string => {
-      if (!sId || !Array.isArray(dashboardCourses)) return "";
+      const cleanId = String(sId || "").trim().toLowerCase();
+      if (!cleanId) return "";
+      const fromLookup = subjectCourseMap.get(cleanId);
+      if (fromLookup) return fromLookup;
+      if (!Array.isArray(dashboardCourses)) return "";
       for (const c of dashboardCourses) {
         if (
           c.subCategories?.some(
             (sc) =>
-              String(sc.id) === String(sId) ||
-              (Boolean((sc as any).guidId) && String((sc as any).guidId) === String(sId))
+              String(sc.id).toLowerCase() === cleanId ||
+              (Boolean((sc as any).guidId) && String((sc as any).guidId).toLowerCase() === cleanId)
           )
         ) {
           return c.title;
@@ -451,7 +517,7 @@ export function SubjectExamsHierarchyPage({
       }
       return "";
     },
-    [dashboardCourses]
+    [dashboardCourses, subjectCourseMap]
   );
 
   useEffect(() => {
@@ -935,7 +1001,8 @@ export function SubjectExamsHierarchyPage({
 
     // 1. Include courses present in the loaded exams (crucial for merged subjects!)
     exams.forEach((e) => {
-      const cn = (e as ExamWithParentNames).courseName;
+      const subKey = String((e as any).subjectGuidId || (e as any).subjectId || "");
+      const cn = (e as ExamWithParentNames).courseName || getCourseTitleForSubId(subKey);
       if (cn && !seen.has(cn.toLowerCase())) {
         const s = toSlug(cn);
         list.push({ title: cn, slug: s, id: s });
@@ -985,7 +1052,7 @@ export function SubjectExamsHierarchyPage({
     });
 
     return list.sort((a, b) => compareCourses(a.title, b.title));
-  }, [dashboardCourses, courseName, courseId, courseSlug, exams, isMerged, normalizedExamType]);
+  }, [dashboardCourses, courseName, courseId, courseSlug, exams, isMerged, normalizedExamType, getCourseTitleForSubId]);
 
   const selectedCourseValue = useMemo(() => {
     if (selectedCourseFilter && selectedCourseFilter !== "all" && selectedCourseFilter !== "All Courses") {
@@ -1041,11 +1108,13 @@ export function SubjectExamsHierarchyPage({
     const isAti = (v: string) => v.includes("ati") || v.includes("a-t");
     const isHesi = (v: string) => v.includes("hesi") || v.includes("h-s");
     const isExamplify = (v: string) => v.includes("exemplify") || v.includes("examplify") || v.includes("rhem");
+    const isKaplan = (v: string) => v.includes("kaplan") || v.includes("kap-lan");
     const isGeneral = (v: string) => v.includes("general");
 
     if (isAti(s) && isAti(t) && !s.includes("exit") && !t.includes("exit")) return true;
     if (isHesi(s) && isHesi(t) && !s.includes("exit") && !t.includes("exit")) return true;
     if (isExamplify(s) && isExamplify(t) && !s.includes("exit") && !t.includes("exit")) return true;
+    if (isKaplan(s) && isKaplan(t)) return true;
     if (isGeneral(s) && isGeneral(t)) return true;
 
     return false;
@@ -1089,6 +1158,7 @@ export function SubjectExamsHierarchyPage({
     const isAti = (v: string) => v.includes("ati") || v.includes("a-t");
     const isHesi = (v: string) => v.includes("hesi") || v.includes("h-s");
     const isExamplify = (v: string) => v.includes("exemplify") || v.includes("examplify") || v.includes("rhem");
+    const isKaplan = (v: string) => v.includes("kaplan") || v.includes("kap-lan");
     const isGeneral = (v: string) => v.includes("general");
 
     // Check dashboardCourses in-memory
@@ -1099,6 +1169,7 @@ export function SubjectExamsHierarchyPage({
         (isAti(selectedTitle.toLowerCase()) && isAti(c.title.toLowerCase()) && !c.title.toLowerCase().includes("exit")) ||
         (isHesi(selectedTitle.toLowerCase()) && isHesi(c.title.toLowerCase()) && !c.title.toLowerCase().includes("exit")) ||
         (isExamplify(selectedTitle.toLowerCase()) && isExamplify(c.title.toLowerCase()) && !c.title.toLowerCase().includes("exit")) ||
+        (isKaplan(selectedTitle.toLowerCase()) && isKaplan(c.title.toLowerCase())) ||
         (isGeneral(selectedTitle.toLowerCase()) && isGeneral(c.title.toLowerCase()))
     );
 
@@ -1322,6 +1393,45 @@ export function SubjectExamsHierarchyPage({
     return "unknown";
   }, []);
 
+  const resolveExamCourseTag = useCallback(
+    (exam: StrataItem): { label: string; styleClass: string } | null => {
+      const subId = String((exam as { subjectGuidId?: string; subjectId?: string | number }).subjectGuidId || (exam as { subjectId?: string | number }).subjectId || "");
+      const rawCourse =
+        (exam as ExamWithParentNames).courseName ||
+        getCourseTitleForSubId(subId) ||
+        (!isMerged && !isCombined ? courseName : "") ||
+        "";
+
+      const classification = getExamCourseClassification(exam.title || "", rawCourse);
+      const isExitItem = /exit/i.test(`${rawCourse} ${exam.title || ""}`);
+
+      if (classification === "ati") {
+        return { label: isExitItem ? "ATI Exit" : "ATI", styleClass: COURSE_TAG_STYLES.ati };
+      }
+      if (classification === "hesi") {
+        return { label: isExitItem ? "HESI Exit" : "HESI", styleClass: COURSE_TAG_STYLES.hesi };
+      }
+      if (classification === "kaplan") {
+        return { label: "KAP-LAN", styleClass: COURSE_TAG_STYLES.kaplan };
+      }
+      if (classification === "examplify") {
+        return { label: isExitItem ? "Examplify Exit" : "Examplify", styleClass: COURSE_TAG_STYLES.examplify };
+      }
+      if (classification === "general") {
+        return { label: "General", styleClass: COURSE_TAG_STYLES.general };
+      }
+
+      if (rawCourse && !/^(?:rn nursing exams|lpn nursing exams|all nursing subjects)$/i.test(rawCourse.trim())) {
+        const label = formatCourseToggleLabel(rawCourse);
+        if (label) {
+          return { label, styleClass: COURSE_TAG_STYLES.unknown };
+        }
+      }
+      return null;
+    },
+    [getCourseTitleForSubId, getExamCourseClassification, isMerged, isCombined, courseName]
+  );
+
   const getTargetCourseType = useCallback((
     target: string
   ): "all" | "ati" | "hesi" | "examplify" | "general" | "kaplan" | "other" => {
@@ -1350,7 +1460,14 @@ export function SubjectExamsHierarchyPage({
         const matchYear = examYr ? examYr.includes(q) : false;
         const matchSeason = examSeason ? examSeason.toLowerCase().includes(q) : false;
         const matchSchool = examSchool ? examSchool.toLowerCase().includes(q) : false;
-        if (!matchTitle && !matchYear && !matchSeason && !matchSchool) return false;
+        const resolvedCourseLabel = resolveExamCourseTag(exam)?.label.toLowerCase() || "";
+        const rawCourseStr = String(
+          (exam as ExamWithParentNames).courseName ||
+            getCourseTitleForSubId(String((exam as { subjectGuidId?: string; subjectId?: string | number }).subjectGuidId || (exam as { subjectId?: string | number }).subjectId || "")) ||
+            ""
+        ).toLowerCase();
+        const matchCourse = resolvedCourseLabel.includes(q) || rawCourseStr.includes(q);
+        if (!matchTitle && !matchYear && !matchSeason && !matchSchool && !matchCourse) return false;
       }
       if (selectedYear !== "all") {
         if (examYr !== selectedYear) return false;
@@ -1446,6 +1563,7 @@ export function SubjectExamsHierarchyPage({
     dynamicCourseName,
     courseSlug,
     getCourseTitleForSubId,
+    resolveExamCourseTag,
     getExamCourseClassification,
     getTargetCourseType,
   ]);
@@ -1800,6 +1918,7 @@ export function SubjectExamsHierarchyPage({
 
                 const examYr = extractExamYear(exam.title, currentSubjectTitle, exam.year);
                 const resolvedSeason = resolveExamSeason(exam.season, exam.title, exam.description) || exam.season;
+                const courseTag = resolveExamCourseTag(exam);
 
                 return (
                   <div
@@ -1816,10 +1935,19 @@ export function SubjectExamsHierarchyPage({
 
                     {/* Top Badges */}
                     <div className={`flex items-center justify-between gap-1.5 mb-1.5 ${showNew ? "pr-8" : ""}`}>
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 truncate">
-                          {resolvedSeason ? `${resolvedSeason} ` : ""}{examYr ? `${examYr}` : courseName}
-                        </span>
+                      <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                        {(resolvedSeason || examYr || !courseTag) && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 truncate">
+                            {resolvedSeason ? `${resolvedSeason} ` : ""}{examYr ? `${examYr}` : courseName}
+                          </span>
+                        )}
+                        {courseTag && (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${courseTag.styleClass}`}
+                          >
+                            {courseTag.label}
+                          </span>
+                        )}
                         {isCombined && (
                           <span
                             className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
