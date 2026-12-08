@@ -1,6 +1,6 @@
 // This is the root layout
 import './globals.css';
-import { Outfit } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { LeftSidebarProvider } from '@/lib/contexts/panel/layout/includes/sidebar/LeftSidebarContext';
@@ -9,7 +9,18 @@ import { ThemeProvider } from '@/lib/contexts/panel/layout/theme/PanelThemeConte
 import { CoursesFilterProvider } from '@/lib/contexts/courses/CoursesFilterContext';
 import { APP_NAME, SEO } from '@/lib/config/config';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '500', '600', '700'] });
+// Self-hosted Outfit so builds never depend on Google Fonts at build time.
+// (next/font/google intermittently crashes builds with
+//  "Cannot read properties of null (reading '1')" — vercel/next.js#99114.)
+const outfit = localFont({
+  src: [
+    { path: '../../public/fonts/outfit/Outfit-400.woff2', weight: '400', style: 'normal' },
+    { path: '../../public/fonts/outfit/Outfit-500.woff2', weight: '500', style: 'normal' },
+    { path: '../../public/fonts/outfit/Outfit-600.woff2', weight: '600', style: 'normal' },
+    { path: '../../public/fonts/outfit/Outfit-700.woff2', weight: '700', style: 'normal' },
+  ],
+  display: 'swap',
+});
 
 const siteUrl = SEO.siteUrl || "https://pubnurse.com";
 

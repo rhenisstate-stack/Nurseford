@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 import { toSlug, type BackendSubject } from "@/lib/data/exam-subjects";
 import { getBackendBaseUrl } from "@/lib/api/api/api";
 import { getSiteHeaders } from "@/lib/config/siteHeaders";
+import { SEO } from "@/lib/config/config";
 import { convertBackendKeysToCamel } from "@/lib/utils/convertors/pascalToCamelCase";
 import { extractExamYear } from "@/lib/utils/exams/extractExamYear";
 import { resolveExamSeason } from "@/lib/utils/exams/resolveExamSeason";
@@ -126,13 +127,22 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Use an internal loopback origin for self-fetches instead of req.nextUrl.origin.
+  // Resolve a base URL this server can actually reach for its own API calls.
   // Behind a reverse proxy (e.g. Hostinger) req.nextUrl.origin can resolve to the
-  // internal bind address (https://0.0.0.0:3000), which is unreachable over TLS and
-  // makes every aggregate self-fetch fail silently -> empty subject list.
+  // internal bind address (https://0.0.0.0:3000), which is not dialable and makes
+  // every aggregate self-fetch fail silently -> empty subject list. In that case
+  // fall back to the public site domain (known reachable), then loopback.
+  const requestOrigin = req.nextUrl.origin;
+  const isUnreachableBindAddress =
+    /^https?:\/\/(0\.0\.0\.0|\[::\])(:|\/|$)/i.test(requestOrigin);
+  const publicOrigin = (
+    process.env.SKEW_LINE_APP_DOMAIN?.trim() ||
+    SEO.siteUrl ||
+    "https://pubnurse.com"
+  ).replace(/\/$/, "");
   const origin =
-    process.env.SKEW_LINE_INTERNAL_ORIGIN ||
-    `http://127.0.0.1:${process.env.PORT || 3000}`;
+    process.env.SKEW_LINE_INTERNAL_ORIGIN?.trim().replace(/\/$/, "") ||
+    (isUnreachableBindAddress ? publicOrigin : requestOrigin);
   const reqHeaders: HeadersInit = {
     "Content-Type": "application/json",
   };
