@@ -592,7 +592,7 @@ export default function LeftSidebar() {
         </Link>
 
         {/* 6. Contact Us */}
-        <Link href="/contact" onClick={handleItemClick}>
+        <Link href="/dashboards/hesi-a2/vista/pages/contact-us" onClick={handleItemClick}>
           <div
             onClick={handleItemClick}
             onMouseEnter={(e) => handleItemHover("Contact Us", e)}
@@ -618,7 +618,7 @@ export default function LeftSidebar() {
         </Link>
 
         {/* 7. Need Help / Assistance */}
-        <Link href="/support" onClick={handleItemClick}>
+        <Link href="/dashboards/hesi-a2/vista/pages/support" onClick={handleItemClick}>
           <div
             onClick={handleItemClick}
             onMouseEnter={(e) => handleItemHover("Need Help / Assistance", e)}
