@@ -126,7 +126,13 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const origin = req.nextUrl.origin || process.env.SKEW_LINE_APP_DOMAIN || "http://localhost:3000";
+  // Use an internal loopback origin for self-fetches instead of req.nextUrl.origin.
+  // Behind a reverse proxy (e.g. Hostinger) req.nextUrl.origin can resolve to the
+  // internal bind address (https://0.0.0.0:3000), which is unreachable over TLS and
+  // makes every aggregate self-fetch fail silently -> empty subject list.
+  const origin =
+    process.env.SKEW_LINE_INTERNAL_ORIGIN ||
+    `http://127.0.0.1:${process.env.PORT || 3000}`;
   const reqHeaders: HeadersInit = {
     "Content-Type": "application/json",
   };
