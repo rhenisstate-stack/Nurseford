@@ -93,9 +93,9 @@ export default function Hero() {
           </div>
 
           {/* Left Column (Text & CTAs) */}
-          <div className="relative z-10 lg:col-span-7 xl:col-span-6 text-left">
+          <div className="relative z-10 lg:col-span-7 xl:col-span-6 text-center lg:text-left">
             {/* Eyebrow */}
-            <div className="flex items-center gap-2.5 mb-3 sm:mb-4">
+            <div className="flex items-center justify-center lg:justify-start gap-2.5 mb-3 sm:mb-4">
               <span className="w-8 h-[2px] bg-amber-600/70 dark:bg-amber-400/70" />
               <span className="font-mono text-xs font-bold tracking-widest uppercase text-teal-700 dark:text-teal-300">
                 NURSING EXAM PREPARATION
@@ -110,7 +110,7 @@ export default function Hero() {
             </h1>
 
             {/* Subtitle */}
-            <p className="text-sm sm:text-base md:text-lg text-navy/70 dark:text-white/70 font-normal leading-relaxed max-w-xl mb-6 sm:mb-8">
+            <p className="text-sm sm:text-base md:text-lg text-navy/70 dark:text-white/70 font-normal leading-relaxed max-w-xl mx-auto lg:mx-0 mb-6 sm:mb-8">
               Expertly curated question banks, study notes, and practice tests for every stage of your nursing journey.
             </p>
 
