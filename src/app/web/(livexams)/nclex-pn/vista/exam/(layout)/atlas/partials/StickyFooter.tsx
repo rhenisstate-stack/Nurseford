@@ -294,6 +294,29 @@ export default function Footer() {
   const isFirst = currentIndex === 0;
   const isLast = total > 0 && currentIndex === total - 1;
 
+  // Keyboard navigation (exam:keyboard-nav): Right/Up = Next, Left/Down = Previous
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) return;
+      if (chooseExamOpen || shareOpen) return;
+
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!isLast) goNext();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!isFirst) goPrev();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [goNext, goPrev, isFirst, isLast, chooseExamOpen, shareOpen]);
+
+
   if (!isOpen) return null;
 
   return (
