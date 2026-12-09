@@ -1584,6 +1584,34 @@ export function SubjectExamsHierarchyPage({
     getExamCourseClassification,
     getTargetCourseType,
   ]);
+  const [isNoMatchesModalOpen, setIsNoMatchesModalOpen] = useState(false);
+
+const hasActiveFilters =
+  searchQuery.trim() !== "" ||
+  selectedCourseFilter !== "all" ||
+  selectedSchool !== "all" ||
+  selectedYear !== "all" ||
+  selectedSeason !== "all" ||
+  selectedProgramFilter !== "all";
+
+const handleResetAllFilters = useCallback(() => {
+  setSearchQuery("");
+  applyCourse("all");
+  applySchool("all");
+  applyYear("all");
+  applySeason("all");
+  applyProgram("all");
+  setCurrentPage(1);
+  setIsNoMatchesModalOpen(false);
+}, []);
+
+useEffect(() => {
+  if (status === "ready" && exams.length > 0 && hasActiveFilters && filteredExams.length === 0) {
+    setIsNoMatchesModalOpen(true);
+  } else if (filteredExams.length > 0 || !hasActiveFilters) {
+    setIsNoMatchesModalOpen(false);
+  }
+}, [status, exams.length, hasActiveFilters, filteredExams.length]);
 
   const [perPage, setPerPage] = useState<number>(100);
 
@@ -2117,6 +2145,46 @@ export function SubjectExamsHierarchyPage({
         examType={normalizedExamType}
         initialCategory="subject"
       />
+      {isNoMatchesModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="no-exams-modal-title"
+        >
+          <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setIsNoMatchesModalOpen(false)}
+              aria-label="Close popup"
+              className="absolute right-3.5 top-3.5 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            >
+            
+            </button>
+
+            
+
+            <h3
+              id="no-exams-modal-title"
+              className="text-base font-semibold text-slate-900 dark:text-slate-100"
+            >
+              No exams match your filters.
+            </h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Try adjusting your course, school, year, or season filters, or reset them below.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleResetAllFilters}
+             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-500 opacity-50 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-600 active:scale-[0.99] cursor-pointer"
+            >
+              <span aria-hidden="true"></span>
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
