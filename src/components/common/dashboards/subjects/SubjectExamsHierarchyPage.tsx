@@ -1021,38 +1021,55 @@ export function SubjectExamsHierarchyPage({
       }
     }
 
-    // 3. Include dashboard courses so user can select any course
-    if (Array.isArray(dashboardCourses)) {
-      dashboardCourses.forEach((c) => {
-        if (c.title && !seen.has(c.title.toLowerCase())) {
-          const s = toSlug(c.title);
-          const cid = c.guidId || String(c.id);
-          list.push({ title: c.title, slug: s, id: cid });
-          seen.add(c.title.toLowerCase());
+    // 3 & 4. Fallback course options for single-course pages only.
+    //    On merged/combined subject pages `exams` already contains every course
+    //    that has this subject (loaded via mergedIds), so adding dashboard courses
+    //    would create empty pills (e.g. Kaplan on RN, General on LPN).
+    if (!isMerged && !isCombined) {
+      // Include dashboard courses so user can select any course.
+      // Never mix the opposite nursing track into these pills (e.g. LPN Kaplan
+      // leaking onto RN pages); combined RN+LPN pages skip this block entirely.
+      if (Array.isArray(dashboardCourses)) {
+        const oppositeExamType =
+          normalizedExamType === "rn-nursing"
+            ? "lpn-nursing"
+            : normalizedExamType === "lpn-nursing"
+              ? "rn-nursing"
+              : null;
+        dashboardCourses
+          .filter((c) => !oppositeExamType || c.examType !== oppositeExamType)
+          .forEach((c) => {
+            if (c.title && !seen.has(c.title.toLowerCase())) {
+              const s = toSlug(c.title);
+              const cid = c.guidId || String(c.id);
+              list.push({ title: c.title, slug: s, id: cid });
+              seen.add(c.title.toLowerCase());
+              seen.add(s.toLowerCase());
+            }
+          });
+      }
+
+      // Default baseline courses if dashboardCourses is still loading (prevents button flicker).
+      // Note: LPN has no "General Exams" course, so it is intentionally omitted there.
+      const defaults =
+        normalizedExamType === "rn-nursing"
+          ? ["ATI Exam-RN", "HESI Exam-RN", "Examplify Practice-RN", "General Exams"]
+          : normalizedExamType === "lpn-nursing"
+            ? ["ATI Exam-LPN", "HESI Exam-PN", "Examplify Practice-PN"]
+            : [];
+
+      defaults.forEach((defTitle) => {
+        const s = toSlug(defTitle);
+        if (!seen.has(defTitle.toLowerCase()) && !seen.has(s.toLowerCase())) {
+          list.push({ title: defTitle, slug: s, id: s });
+          seen.add(defTitle.toLowerCase());
           seen.add(s.toLowerCase());
         }
       });
     }
 
-    // 4. Default baseline courses if dashboardCourses is still loading (prevents button flicker)
-    const defaults =
-      normalizedExamType === "rn-nursing"
-        ? ["ATI Exam-RN", "HESI Exam-RN", "Examplify Practice-RN", "General Exams"]
-        : normalizedExamType === "lpn-nursing"
-          ? ["ATI Exam-LPN", "HESI Exam-PN", "Examplify Practice-PN", "General Exams"]
-          : [];
-
-    defaults.forEach((defTitle) => {
-      const s = toSlug(defTitle);
-      if (!seen.has(defTitle.toLowerCase()) && !seen.has(s.toLowerCase())) {
-        list.push({ title: defTitle, slug: s, id: s });
-        seen.add(defTitle.toLowerCase());
-        seen.add(s.toLowerCase());
-      }
-    });
-
     return list.sort((a, b) => compareCourses(a.title, b.title));
-  }, [dashboardCourses, courseName, courseId, courseSlug, exams, isMerged, normalizedExamType, getCourseTitleForSubId]);
+  }, [dashboardCourses, courseName, courseId, courseSlug, exams, isMerged, isCombined, normalizedExamType, getCourseTitleForSubId]);
 
   const selectedCourseValue = useMemo(() => {
     if (selectedCourseFilter && selectedCourseFilter !== "all" && selectedCourseFilter !== "All Courses") {
