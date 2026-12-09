@@ -102,11 +102,11 @@ function fetchAllSubjectsCourseLookup(): Promise<Map<string, string>> {
 }
 
 const COURSE_TAG_STYLES: Record<string, string> = {
-  ati: "bg-red-300/60 text-red-700 border-red-200/80 dark:bg-red-950/55 dark:text-red-300 dark:border-red-800/60",
-  hesi: "bg-yellow-300/60 text-yellow-800 border-yellow-200/80 dark:bg-yellow-950/55 dark:text-yellow-300 dark:border-yellow-800/60",
-  kaplan: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60",
-  examplify: "bg-blue-300/60 text-blue-700 border-blue-200/90 dark:bg-blue-950/55 dark:text-blue-300 dark:border-blue-800/60",
-  general: "bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60",
+  ati: "bg-red-300/50 text-red-700 border-red-200/80 dark:bg-red-950/55 dark:text-red-300 dark:border-red-800/60",
+  hesi: "bg-yellow-300/50 text-yellow-800 border-yellow-200/80 dark:bg-yellow-950/55 dark:text-yellow-300 dark:border-yellow-800/60",
+  kaplan: "bg-green-300/50 text-green-800 border-green-200/80 dark:bg-green-950/55 dark:text-green-300 dark:border-green-800/60",
+  examplify: "bg-blue-300/50 text-blue-700 border-blue-200/90 dark:bg-blue-950/55 dark:text-blue-300 dark:border-blue-800/60",
+  general: "bg-indigo-300/50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/55 dark:text-indigo-300 dark:border-indigo-800/60",
   unknown: "bg-slate-100 text-slate-700 border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
 };
 
@@ -1958,6 +1958,9 @@ export function SubjectExamsHierarchyPage({
                             {resolvedSeason ? `${resolvedSeason} ` : ""}{examYr ? `${examYr}` : courseName}
                           </span>
                         )}
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0 ml-auto">
                         {courseTag && (
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${courseTag.styleClass}`}
@@ -1976,9 +1979,6 @@ export function SubjectExamsHierarchyPage({
                             {/lpn|pn\b/i.test((exam as any).programName || (exam as ExamWithParentNames).courseName || exam.title || "") ? "LPN" : "RN"}
                           </span>
                         )}
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0 ml-auto">
                         {isCompleted ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
                             <Check className="w-2.5 h-2.5" />
