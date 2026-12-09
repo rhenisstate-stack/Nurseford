@@ -102,11 +102,11 @@ function fetchAllSubjectsCourseLookup(): Promise<Map<string, string>> {
 }
 
 const COURSE_TAG_STYLES: Record<string, string> = {
-  ati: "bg-red-300/60 text-red-700 border-red-200/80 dark:bg-red-950/55 dark:text-red-300 dark:border-red-800/60",
-  hesi: "bg-yellow-300/60 text-yellow-800 border-yellow-200/80 dark:bg-yellow-950/55 dark:text-yellow-300 dark:border-yellow-800/60",
-  kaplan: "bg-green-300/60 text-green-800 border-green-200/80 dark:bg-green-950/55 dark:text-green-300 dark:border-green-800/60",
-  examplify: "bg-blue-300/60 text-blue-700 border-blue-200/90 dark:bg-blue-950/55 dark:text-blue-300 dark:border-blue-800/60",
-  general: "bg-indigo-300/60 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/55 dark:text-indigo-300 dark:border-indigo-800/60",
+  ati: "bg-red-300/35 text-red-700 border-red-200/80 dark:bg-red-950/55 dark:text-red-300 dark:border-red-800/60",
+  hesi: "bg-yellow-300/35 text-yellow-800 border-yellow-200/80 dark:bg-yellow-950/55 dark:text-yellow-300 dark:border-yellow-800/60",
+  kaplan: "bg-green-300/35 text-green-800 border-green-200/80 dark:bg-green-950/55 dark:text-green-300 dark:border-green-800/60",
+  examplify: "bg-blue-300/35 text-blue-700 border-blue-200/90 dark:bg-blue-950/55 dark:text-blue-300 dark:border-blue-800/60",
+  general: "bg-indigo-300/35 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/55 dark:text-indigo-300 dark:border-indigo-800/60",
   unknown: "bg-slate-100 text-slate-700 border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
 };
 
