@@ -102,7 +102,7 @@ function fetchAllSubjectsCourseLookup(): Promise<Map<string, string>> {
 }
 
 const COURSE_TAG_STYLES: Record<string, string> = {
-  ati: "bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/60",
+  ati: "bg-red-50 text-red-700 border-red-200/80 dark:bg-red-950/55 dark:text-red-300 dark:border-red-800/60",
   hesi: "bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/60",
   kaplan: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60",
   examplify: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60",
