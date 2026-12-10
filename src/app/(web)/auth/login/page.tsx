@@ -15,15 +15,18 @@ import { EXAM_OPTIONS, examDashboardHref } from "@/lib/constants/dashboards/exam
 // ── SearchParams Handler ──
 function LoginSearchParamsHandler({
   onRegistered,
+  onVerified,
   onDashboard,
   onRedirectFound,
 }: {
   onRegistered: (email: string, message: string) => void;
+  onVerified: (email: string, message: string) => void;
   onDashboard: (slug: string) => void;
   onRedirectFound?: (url: string) => void;
 }) {
   const searchParams = useSearchParams();
   const justRegistered = searchParams.get("registered") === "true";
+  const justVerified = searchParams.get("verified") === "true";
   const registeredEmail = searchParams.get("email") ?? "";
   const dashboard = searchParams.get("dashboard") ?? "";
   const redirect = searchParams.get("redirect") || searchParams.get("callbackUrl") || searchParams.get("returnUrl");
@@ -35,13 +38,19 @@ function LoginSearchParamsHandler({
         `Account created successfully! You can now log in with ${decodeURIComponent(registeredEmail)}`
       );
     }
+    if (justVerified && registeredEmail) {
+      onVerified(
+        decodeURIComponent(registeredEmail),
+        "Your email has been verified successfully! You can now log in."
+      );
+    }
     if (dashboard) {
       onDashboard(dashboard);
     }
     if (redirect && onRedirectFound) {
       onRedirectFound(decodeURIComponent(redirect));
     }
-  }, [justRegistered, registeredEmail, dashboard, redirect, onRegistered, onDashboard, onRedirectFound]);
+  }, [justRegistered, justVerified, registeredEmail, dashboard, redirect, onRegistered, onVerified, onDashboard, onRedirectFound]);
 
   return null;
 }
@@ -214,6 +223,7 @@ export default function WebLoginPage() {
       <Suspense fallback={null}>
         <LoginSearchParamsHandler
           onRegistered={handleRegisteredRedirect}
+          onVerified={handleRegisteredRedirect}
           onDashboard={handleDashboardRedirect}
           onRedirectFound={handleRedirectFound}
         />

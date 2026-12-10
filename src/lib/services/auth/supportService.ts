@@ -418,8 +418,12 @@ export const updateCurrentUserProfile = (payload: {
 // Email verification (authenticated) — Store=send code, Update=confirm code
 export const sendEmailVerificationCode = (userGuidId: string, email: string) =>
   supportService("SupportEmail", "Store", { userGuidId, email, context: "verification" });
-export const confirmEmailVerificationCode = (userGuidId: string, email: string, code: string) =>
-  supportService("SupportEmail", "Update", { userGuidId, email, code, context: "verification" });
+export const confirmEmailVerificationCode = (
+  userGuidId: string,
+  email: string,
+  code: string,
+  context: string = "verification"
+) => supportService("SupportEmail", "Update", { userGuidId, email, code, context });
 
 // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
