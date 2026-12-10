@@ -28,6 +28,12 @@ export function getBackendBaseUrl(): string {
 // 🚫 Frontend NEVER talks to backend directly
 // ✔ Always calls: /api/{backend}/{path}
  
+// Non-OK responses throw this so callers can inspect structured payloads
+// (e.g. login verification challenges) instead of only the message string.
+export interface ApiError extends Error {
+  status?: number;
+  data?: unknown;
+}
 
 export async function apiFetch<T = unknown>(
   path: string,
@@ -73,33 +79,44 @@ export async function apiFetch<T = unknown>(
 
   if (!res.ok) {
     let errorMessage = `API Error: ${res.status}`;
+    let data: unknown;
 
     try {
-      const data = await res.json();
+      data = await res.json();
+      const payload = data as {
+        error?: string;
+        message?: string;
+        errors?: Record<string, string[] | string>;
+        detail?: unknown;
+        title?: string;
+      };
 
-      if (data?.error) {
-        errorMessage = data.error;
-      } else if (data?.message) {
-        errorMessage = data.message;
-      } else if (data?.errors && typeof data.errors === "object") {
-        errorMessage = Object.entries(data.errors)
+      if (payload?.error) {
+        errorMessage = payload.error;
+      } else if (payload?.message) {
+        errorMessage = payload.message;
+      } else if (payload?.errors && typeof payload.errors === "object") {
+        errorMessage = Object.entries(payload.errors)
           .flatMap(([field, msgs]) =>
             Array.isArray(msgs) ? msgs.map((m) => `${field}: ${m}`) : [`${field}: ${msgs}`]
           )
           .join(" | ");
-      } else if (data?.detail) {
-        errorMessage = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
-      } else if (data?.title) {
-        errorMessage = data.title;
+      } else if (payload?.detail) {
+        errorMessage = typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail);
+      } else if (payload?.title) {
+        errorMessage = payload.title;
       }
 
       console.error(`[API ERROR] ${res.status}:`, data);
     } catch {
-      const txt = await res.text();
+      const txt = await res.text().catch(() => "");
       console.error(`[API ERROR] ${res.status}: ${txt}`);
     }
 
-    throw new Error(errorMessage);
+    const error = new Error(errorMessage) as ApiError;
+    error.status = res.status;
+    error.data = data;
+    throw error;
   }
 
   try {

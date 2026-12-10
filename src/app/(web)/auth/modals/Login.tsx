@@ -15,8 +15,9 @@ import {
 } from "react-icons/fa";
 import { FiCheckCircle, FiX } from "react-icons/fi";
 import { APP_NAME } from "@/lib/config/config";
-import { login, LoginCredentials } from "@/lib/services/auth/loginService";
+import { login, LoginCredentials, isEmailVerificationRequired } from "@/lib/services/auth/loginService";
 import { redirectToSocialProvider } from "@/lib/services/auth/socialService";
+import UnverifiedEmailModal from "@/components/auth/modals/UnverifiedEmailModal";
 
 // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -51,6 +52,11 @@ export default function LoginModal({
   const [showPassword, setShowPassword] = useState(false);
   const [showPin, setShowPin] = useState(false);
   const [loginMethod, setLoginMethod] = useState<"password" | "pin">("password");
+  const [verificationPrompt, setVerificationPrompt] = useState<{
+    email: string;
+    userGuidId?: string;
+    emailMethod?: string | null;
+  } | null>(null);
 
   const handleSocialClick = (provider: Parameters<typeof redirectToSocialProvider>[0]['provider']) => {
     redirectToSocialProvider({ provider, context: 'login', redirectPath: DEFAULT_LANDING_PATH }).catch((err) => {
@@ -67,6 +73,12 @@ export default function LoginModal({
       setSuccess(initialMessage);
     }
   }, [isOpen, initialEmail, initialMessage]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setVerificationPrompt(null);
+    }
+  }, [isOpen]);
 
   // check for a social login error cookie when the modal opens
   useEffect(() => {
@@ -128,6 +140,17 @@ export default function LoginModal({
           };
 
       const data = await login(credentials);
+
+      if (isEmailVerificationRequired(data)) {
+        setVerificationPrompt({
+          email: data.user?.email ?? form.email,
+          userGuidId: data.user?.guidId,
+          emailMethod: data.verification?.emailMethod,
+        });
+        setError("");
+        setSuccess("");
+        return;
+      }
 
       if (data?.error) {
         setError(data.error);
@@ -295,6 +318,20 @@ export default function LoginModal({
           </div>
         </form>
       </div>
+
+      <UnverifiedEmailModal
+        open={Boolean(verificationPrompt)}
+        email={verificationPrompt?.email ?? form.email}
+        userGuidId={verificationPrompt?.userGuidId}
+        emailMethod={verificationPrompt?.emailMethod}
+        onClose={() => setVerificationPrompt(null)}
+        onVerified={(verifiedEmail) => {
+          setVerificationPrompt(null);
+          setForm((prev) => ({ ...prev, email: verifiedEmail }));
+          setError("");
+          setSuccess(`Email verified successfully! You can now sign in with ${verifiedEmail}.`);
+        }}
+      />
     </div>
   );
 }

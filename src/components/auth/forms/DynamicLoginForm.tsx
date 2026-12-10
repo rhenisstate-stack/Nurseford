@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { FcGoogle } from "react-icons/fc";
-import { login } from "@/lib/services/auth/loginService";
+import { login, isEmailVerificationRequired } from "@/lib/services/auth/loginService";
 import { DEFAULT_USER_ROLE } from "@/lib/constants/roles";
 import DynamicPassWordResetForm from "@/components/auth/forms/DynamicPassWordResetForm";
+import UnverifiedEmailModal from "@/components/auth/modals/UnverifiedEmailModal";
 
 type Mode = "login" | "forgot";
 
@@ -26,6 +27,11 @@ export default function DeveloperLoginForm({
     const [authMode, setAuthMode] = useState<"password" | "pin">("password");
     const [message, setMessage] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
+    const [verificationPrompt, setVerificationPrompt] = useState<{
+        email: string;
+        userGuidId?: string;
+        emailMethod?: string | null;
+    } | null>(null);
 
     // 🔥 LOGIN
     const handleLogin = async (e: React.FormEvent) => {
@@ -46,6 +52,16 @@ export default function DeveloperLoginForm({
         });
 
         setLoading(false);
+
+        if (isEmailVerificationRequired(result)) {
+            setVerificationPrompt({
+                email: result.user?.email ?? input.email,
+                userGuidId: result.user?.guidId,
+                emailMethod: result.verification?.emailMethod,
+            });
+            setMessage(null);
+            return;
+        }
 
         if (result.error) {
             setMessage(result.error);
@@ -183,6 +199,19 @@ export default function DeveloperLoginForm({
                     </button>
                 </div>
             </div>
+
+            <UnverifiedEmailModal
+                open={Boolean(verificationPrompt)}
+                email={verificationPrompt?.email ?? input.email}
+                userGuidId={verificationPrompt?.userGuidId}
+                emailMethod={verificationPrompt?.emailMethod}
+                onClose={() => setVerificationPrompt(null)}
+                onVerified={(verifiedEmail) => {
+                    setVerificationPrompt(null);
+                    setInput((prev) => ({ ...prev, email: verifiedEmail }));
+                    setMessage(`Email verified successfully! Sign in with ${verifiedEmail}.`);
+                }}
+            />
 
         </div>
     );

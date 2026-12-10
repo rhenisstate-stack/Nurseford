@@ -7,10 +7,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
 import { Eye, EyeOff, CheckCircle2, AlertCircle, Sparkles, ShieldCheck, ArrowRight, Loader2 } from "lucide-react";
 import { APP_NAME } from "@/lib/config/config";
-import { login, LoginCredentials } from "@/lib/services/auth/loginService";
+import { login, LoginCredentials, isEmailVerificationRequired } from "@/lib/services/auth/loginService";
 import { session } from "@/lib/services/auth/sessionService";
 import { DEFAULT_USER_ROLE } from "@/lib/constants/roles";
 import { redirectToSocialProvider } from "@/lib/services/auth/socialService";
+import UnverifiedEmailModal from "@/components/auth/modals/UnverifiedEmailModal";
 
 interface DashboardAuthLoginViewProps {
   targetProgram: string;
@@ -69,6 +70,11 @@ export default function DashboardAuthLoginView({
   const [showPassword, setShowPassword] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<"email" | "google" | null>("email");
   const [loginMethod, setLoginMethod] = useState<"password" | "pin" | "both">("password");
+  const [verificationPrompt, setVerificationPrompt] = useState<{
+    email: string;
+    userGuidId?: string;
+    emailMethod?: string | null;
+  } | null>(null);
 
   const role = DEFAULT_USER_ROLE;
   const resolvedLandingPath = landingPath || `/dashboards/${targetProgram}`;
@@ -104,6 +110,13 @@ export default function DashboardAuthLoginView({
   const handleRegisteredRedirect = useCallback((email: string, message: string) => {
     setForm((prev) => ({ ...prev, email }));
     setSuccess(message);
+  }, []);
+
+  const handleEmailVerified = useCallback((verifiedEmail: string) => {
+    setVerificationPrompt(null);
+    setForm((prev) => ({ ...prev, email: verifiedEmail }));
+    setError("");
+    setSuccess(`Email verified successfully! You can now sign in with ${verifiedEmail}.`);
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -165,6 +178,18 @@ export default function DashboardAuthLoginView({
       }
 
       const data = await login(credentials);
+
+      // Unverified accounts get a verification challenge instead of a session.
+      if (isEmailVerificationRequired(data)) {
+        setVerificationPrompt({
+          email: data.user?.email ?? form.email,
+          userGuidId: data.user?.guidId,
+          emailMethod: data.verification?.emailMethod,
+        });
+        setError("");
+        setSuccess("");
+        return;
+      }
 
       if (data?.error) {
         console.warn("Login error:", data.error, data);
@@ -415,6 +440,15 @@ export default function DashboardAuthLoginView({
           )}
         </div>
       </div>
+
+      <UnverifiedEmailModal
+        open={Boolean(verificationPrompt)}
+        email={verificationPrompt?.email ?? form.email}
+        userGuidId={verificationPrompt?.userGuidId}
+        emailMethod={verificationPrompt?.emailMethod}
+        onClose={() => setVerificationPrompt(null)}
+        onVerified={handleEmailVerified}
+      />
     </main>
   );
 }

@@ -41,18 +41,41 @@ export type LoginCredentials =
     remember?: boolean;
   };
 
+export interface LoginVerification {
+  context?: string | null;
+  stage?: string | null;
+  requiresEmail?: boolean;
+  emailMethod?: string | null;
+  requiresPhone?: boolean;
+  phoneMethod?: string | null;
+}
+
 export interface LoginResponse {
   redirect_url?: string;
   error?: string;
+  message?: string;
   casto_line?: string;
   casto_badge?: string;
+  verification?: LoginVerification | null;
   user?: {
     id?: string | number;
+    guidId?: string;
     email?: string;
     userName?: string;
     role?: string;
   };
 }
+
+// The backend blocks sign-in until the account email is confirmed and answers
+// with a `verification` challenge (and usually the user's guidId so the code
+// can be confirmed without another lookup).
+export const isEmailVerificationRequired = (data: LoginResponse | null | undefined): boolean => {
+  if (!data) return false;
+  if (data.verification?.requiresEmail) return true;
+  return /verify\s+your\s+email|email\s+(?:is\s+)?not\s+(?:yet\s+)?verified|confirm\s+your\s+email/i.test(
+    data.error ?? ""
+  );
+};
 
 // ───────────────────────────────────────────────────────────────
 // SESSION HELPERS
@@ -131,7 +154,35 @@ export const login = async (
 
     return result;
   } catch (err: unknown) {
-    // Try to parse ASP.NET validation error body from the thrown error
+    // Preserve structured payloads (verification challenge / user ids) that
+    // apiFetch attaches to the thrown error, so the UI can recover gracefully.
+    const apiPayload = (err as { data?: Partial<LoginResponse> } | null)?.data;
+    if (apiPayload && typeof apiPayload === "object") {
+      const parsedErrors = apiPayload as {
+        errors?: Record<string, string[] | string>;
+        error?: string;
+        message?: string;
+        title?: string;
+      };
+
+      if (parsedErrors?.errors && typeof parsedErrors.errors === "object") {
+        const messages = Object.entries(parsedErrors.errors)
+          .flatMap(([field, msgs]) =>
+            Array.isArray(msgs) ? msgs.map((m) => `${field}: ${m}`) : [`${field}: ${msgs}`]
+          )
+          .join(" | ");
+        return { error: messages, verification: apiPayload.verification, user: apiPayload.user };
+      }
+
+      return {
+        error: apiPayload.error ?? apiPayload.message ?? parsedErrors?.title ?? "Login failed",
+        message: apiPayload.message,
+        verification: apiPayload.verification,
+        user: apiPayload.user,
+      };
+    }
+
+    // Fallback for older call paths that only kept the message string.
     if (err instanceof Error) {
       try {
         const parsed = JSON.parse(err.message);
@@ -143,7 +194,14 @@ export const login = async (
             .join(" | ");
           return { error: messages };
         }
-        if (parsed?.error) return { error: parsed.error };
+        if (parsed?.error) {
+          return {
+            error: parsed.error,
+            message: parsed.message,
+            verification: parsed.verification,
+            user: parsed.user,
+          };
+        }
         if (parsed?.title) return { error: parsed.title };
       } catch {
         // message wasn't JSON, fall through

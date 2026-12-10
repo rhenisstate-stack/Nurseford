@@ -6,11 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
 import { Eye, EyeOff, CheckCircle2, AlertCircle, ShieldCheck, ArrowRight, Loader2 } from "lucide-react";
 import { APP_NAME } from "@/lib/config/config";
-import { login, LoginCredentials } from "@/lib/services/auth/loginService";
+import { login, LoginCredentials, isEmailVerificationRequired } from "@/lib/services/auth/loginService";
 import { session } from "@/lib/services/auth/sessionService";
 import { DEFAULT_USER_ROLE } from "@/lib/constants/roles";
 import { redirectToSocialProvider } from "@/lib/services/auth/socialService";
 import { EXAM_OPTIONS, examDashboardHref } from "@/lib/constants/dashboards/examOptions";
+import UnverifiedEmailModal from "@/components/auth/modals/UnverifiedEmailModal";
 
 // ── SearchParams Handler ──
 function LoginSearchParamsHandler({
@@ -73,6 +74,11 @@ export default function WebLoginPage() {
   const [selectedProvider, setSelectedProvider] = useState<"email" | "google" | null>("email");
   const [loginMethod, setLoginMethod] = useState<"password" | "pin" | "both">("password");
   const [selectedExam, setSelectedExam] = useState<string>("");
+  const [verificationPrompt, setVerificationPrompt] = useState<{
+    email: string;
+    userGuidId?: string;
+    emailMethod?: string | null;
+  } | null>(null);
 
   const [redirectTarget, setRedirectTarget] = useState<string>(() => {
     if (typeof window !== "undefined") {
@@ -111,6 +117,13 @@ export default function WebLoginPage() {
 
   const handleDashboardRedirect = useCallback((slug: string) => {
     setSelectedExam(slug);
+  }, []);
+
+  const handleEmailVerified = useCallback((verifiedEmail: string) => {
+    setVerificationPrompt(null);
+    setForm((prev) => ({ ...prev, email: verifiedEmail }));
+    setError("");
+    setSuccess(`Email verified successfully! You can now sign in with ${verifiedEmail}.`);
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,6 +191,18 @@ export default function WebLoginPage() {
       }
 
       const data = await login(credentials);
+
+      // Unverified accounts get a verification challenge instead of a session.
+      if (isEmailVerificationRequired(data)) {
+        setVerificationPrompt({
+          email: data.user?.email ?? form.email,
+          userGuidId: data.user?.guidId,
+          emailMethod: data.verification?.emailMethod,
+        });
+        setError("");
+        setSuccess("");
+        return;
+      }
 
       if (data?.error) {
         console.warn("Login error:", data.error, data);
@@ -433,6 +458,15 @@ export default function WebLoginPage() {
           )}
         </div>
       </div>
+
+      <UnverifiedEmailModal
+        open={Boolean(verificationPrompt)}
+        email={verificationPrompt?.email ?? form.email}
+        userGuidId={verificationPrompt?.userGuidId}
+        emailMethod={verificationPrompt?.emailMethod}
+        onClose={() => setVerificationPrompt(null)}
+        onVerified={handleEmailVerified}
+      />
     </div>
   );
 }
