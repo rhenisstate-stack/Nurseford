@@ -246,7 +246,7 @@ function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <div>
               <p className="font-semibold text-slate-800">Navigation</p>
               <p className="text-xs text-slate-500 mt-0.5">
-                Use the <strong>Previous</strong> and <strong>Next</strong> buttons or click any question number on the left sidebar to jump directly.
+                Use the <strong>Previous</strong> and <strong>Next</strong> buttons, the <strong>←</strong>/<strong>→</strong> or <strong>↑</strong>/<strong>↓</strong> arrow keys, or click any question number on the left sidebar to jump directly.
               </p>
             </div>
           </div>
@@ -1396,6 +1396,64 @@ export default function LiveExamPage() {
       window.removeEventListener("exam:jump", onJump as EventListener);
     };
   }, [handlePrev, handleNext, flatTotal, examSession?.exam]);
+
+  // Keyboard navigation: ArrowRight/ArrowUp = next question, ArrowLeft/ArrowDown = previous question
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+
+      // Don't navigate while a modal, overlay or paused state is open
+      if (
+        showLoginModal ||
+        showSubscriptionModal ||
+        attemptsBlocked ||
+        chooseExamOpen ||
+        menuOpen ||
+        calcOpen ||
+        helpOpen ||
+        showSubmitConfirm ||
+        submitResult.open ||
+        examPaused
+      ) {
+        return;
+      }
+
+      if (flatTotal <= 0) return;
+
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!(flatTotal > 0 && currentIndex >= flatTotal - 1)) handleNext(flatTotal);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        if (currentIndex > 0) handlePrev();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    handlePrev,
+    handleNext,
+    flatTotal,
+    currentIndex,
+    showLoginModal,
+    showSubscriptionModal,
+    attemptsBlocked,
+    chooseExamOpen,
+    menuOpen,
+    calcOpen,
+    helpOpen,
+    showSubmitConfirm,
+    submitResult.open,
+    examPaused,
+  ]);
 
   // Broadcast exam state to toolbars and footers
   useEffect(() => {
