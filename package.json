@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/generate-pn-ai-app-map.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/generate-pn-ai-app-map.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "postinstall": "node scripts/generate-pn-ai-app-map.mjs"
   },
   "dependencies": {
     "@lexical/code": "^0.39.0",

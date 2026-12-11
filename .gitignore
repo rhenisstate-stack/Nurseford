@@ -50,3 +50,6 @@ obj/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# PN AI generated app map (rebuilt by postinstall/predev/prebuild)
+/src/lib/ai/generated/
