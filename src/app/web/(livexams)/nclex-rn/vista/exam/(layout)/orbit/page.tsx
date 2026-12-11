@@ -1568,6 +1568,15 @@ export default function GenericLiveExamPage() {
   }, [durationSecondsLeft, durationExpired, handleConfirmedSubmit]);
 
   // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // Moving to another question should start at the top of that question, not
+  // wherever the previous question was scrolled (for example its answers).
+  const questionScrollIndexRef = useRef(currentIndex);
+  useEffect(() => {
+    if (questionScrollIndexRef.current === currentIndex) return;
+    questionScrollIndexRef.current = currentIndex;
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [currentIndex]);
+
   // LOADING / ERROR / EMPTY GUARDS
   if (loading)
     return <StatusBox>Loading Live Exam . . . ⚓</StatusBox>;

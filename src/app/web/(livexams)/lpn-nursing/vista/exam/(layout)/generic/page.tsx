@@ -1557,6 +1557,15 @@ export default function LiveExamPage() {
   const safeIndex = Math.min(currentIndex, Math.max(0, flatTotal - 1));
   const current = flat[safeIndex];
 
+  // Moving to another question should start at the top of that question, not
+  // wherever the previous question was scrolled (for example its answers).
+  const questionScrollIndexRef = useRef(currentIndex);
+  useEffect(() => {
+    if (questionScrollIndexRef.current === currentIndex) return;
+    questionScrollIndexRef.current = currentIndex;
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [currentIndex]);
+
   const handleToggleFlag = useCallback(async () => {
     if (!current?.question?.id || !examSession?.exam?.id || !examSession?.exam?.guidId) return;
     const qId = current.question.id;
