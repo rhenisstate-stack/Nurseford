@@ -440,10 +440,14 @@ export function ExamCorrectAnswerView({
     return 0;
   }, [studentAnswer]);
 
-  // In preview/review mode blur the answer and rationale until the student answers all required parts
+  // Review mode always shows the verified answer and rationale (already-answered attempt).
+  // Other modes (tutor/preview/practice) keep the lock until the student answers all required parts.
+  const isReviewMode = useMemo(() => (mode ?? "").toLowerCase().trim() === "review", [mode]);
+
   const isAnswerRevealed = useMemo(() => {
+    if (isReviewMode) return true;
     return chosenCount >= expectedCount;
-  }, [chosenCount, expectedCount]);
+  }, [chosenCount, expectedCount, isReviewMode]);
 
   // 3. Collect genuine clinical rationales from backend without hardcoded sentences
   const rationales = useMemo(() => {
