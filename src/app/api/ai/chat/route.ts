@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 import { buildSystemPrompt } from "@/lib/ai/knowledge";
+import { formatCourseDropdownName } from "@/lib/utils/exams/formatCourseDropdownName";
 
 /**
  * PN AI (PubNurse AI) chat endpoint.
@@ -138,13 +139,38 @@ function normalizeMessages(input: unknown): ChatMessage[] {
   return bounded;
 }
 
+// Users (and older backend data) sometimes use raw course spellings such as
+// "A-T Exams-RN" or "H-S Exams-RN". Normalize them to the same front-end names
+// PN AI answers with, so the model recognizes the course instead of treating it
+// as an unsupported program. This only changes what the model sees; the chat UI
+// still shows the user's original text.
+function normalizeCourseNames(value: string): string {
+  return value
+    .replace(/\bA\s*-\s*T\b/gi, "ATI")
+    .replace(/\bH\s*-\s*S\b/gi, "HESI")
+    .replace(/\bHesi\b/gi, "HESI")
+    .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
+    .replace(/exemplify/gi, "Examplify")
+    .replace(/\brhenis\b\s*/gi, "");
+}
+
 const CATALOG_NOUN =
   /\b(courses?|subjects?|exams?|programs?|topics?|catalog|curriculum)\b/i;
 const CATALOG_ASK =
-  /\b(what|which|list|show|available|offer|have|includes?|cover|find|browse|look for)\b/i;
-const CATALOG_PROGRAM = /\b(nclex|hesi|ati|teas|rn|lpn|exit)\b/i;
+  /\b(what|which|list|show|available|offer|have|includes?|cover|find|browse|look for|how many|tell me)\b/i;
+const CATALOG_PROGRAM =
+  /\b(rn|lpn|exit|nursing|ati|hesi|examplify|exemplify|kaplan|kap-lan|general|a-t|h-s)\b/i;
+
+// NCLEX, HESI A2, ATI TEAS and any other program area are not offered by this
+// front end. Answer those questions from the system prompt's program rules
+// instead of fetching a catalog for unrelated programs. Bare "ATI"/"HESI"
+// still fetch the catalog because those are valid course names inside the RN
+// and LPN dashboards (for example "ATI Exam-RN").
+const UNSUPPORTED_PROGRAM_QUERY =
+  /\b(nclex(?:-rn|-pn)?|hesi\s*a2|ati\s*teas|teas)\b/i;
 
 function needsCatalog(query: string): boolean {
+  if (UNSUPPORTED_PROGRAM_QUERY.test(query)) return false;
   return (
     CATALOG_NOUN.test(query) &&
     (CATALOG_ASK.test(query) || CATALOG_PROGRAM.test(query))
@@ -170,23 +196,12 @@ const CATALOG_TTL_MS = 15 * 60 * 1000;
 const CATALOG_DEADLINE_MS = 4500;
 const MAX_DETAILED_SUBJECTS = 60;
 
-const SUPPORTED_EXAM_TYPES = [
-  "rn-nursing",
-  "lpn-nursing",
-  "nclex-rn",
-  "nclex-pn",
-  "hesi-a2",
-  "ati-teas",
-] as const;
+const SUPPORTED_EXAM_TYPES = ["rn-nursing", "lpn-nursing"] as const;
 type CatalogExamType = (typeof SUPPORTED_EXAM_TYPES)[number];
 
 const PROGRAM_LABELS: Record<CatalogExamType, string> = {
-  "rn-nursing": "RN Nursing",
-  "lpn-nursing": "LPN Nursing",
-  "nclex-rn": "NCLEX-RN",
-  "nclex-pn": "NCLEX-PN",
-  "hesi-a2": "HESI A2",
-  "ati-teas": "ATI TEAS",
+  "rn-nursing": "RN Nursing / RN Exit",
+  "lpn-nursing": "LPN Nursing / LPN Exit",
 };
 
 interface CatalogCourse {
@@ -202,9 +217,25 @@ interface CatalogPayload {
   courses?: CatalogCourse[];
 }
 
+// Shape of a row returned by /api/exams/all-subjects. That endpoint already
+// applies the front-end course naming convention (A-T -> ATI, H-S -> HESI) and
+// exposes real question/exam totals, so PN AI reads the same numbers users see
+// on the cards instead of the raw subject count.
+interface AllSubjectsItem {
+  panelSlug?: string;
+  courseName?: string;
+  name?: string;
+  questionCount?: number;
+  examCount?: number;
+}
+
+type CatalogByType = Record<CatalogExamType, CatalogPayload>;
+
 const catalogState = globalThis as unknown as {
   __pnAiCourseCache?: Map<string, { payload: CatalogPayload; timestamp: number }>;
   __pnAiCourseInFlight?: Map<string, Promise<CatalogPayload | null>>;
+  __pnAiAllSubjectsCache?: { payload: CatalogByType; timestamp: number };
+  __pnAiAllSubjectsInFlight?: Promise<CatalogByType | null> | null;
 };
 const catalogCache = (catalogState.__pnAiCourseCache ??= new Map());
 const catalogInFlight = (catalogState.__pnAiCourseInFlight ??= new Map());
@@ -230,10 +261,6 @@ function withDeadline<T>(
 
 function catalogExamTypes(query: string): CatalogExamType[] {
   const q = query.toLowerCase();
-  if (/\bnclex-rn\b/.test(q)) return ["nclex-rn"];
-  if (/\bnclex-pn\b/.test(q)) return ["nclex-pn"];
-  if (/\bhesi\b/.test(q)) return ["hesi-a2"];
-  if (/\bteas\b/.test(q)) return ["ati-teas"];
   if (/\blpn\b/.test(q)) return ["lpn-nursing"];
   if (/\brn\b/.test(q)) return ["rn-nursing"];
   return [...SUPPORTED_EXAM_TYPES];
@@ -276,47 +303,100 @@ async function getCourseCatalog(
   return promise;
 }
 
-async function fetchCourseCatalog(
-  req: NextRequest,
-  examType: CatalogExamType
-): Promise<CatalogPayload | null> {
-  const origin = resolveOrigin(req);
+function forwardSessionHeaders(req: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {};
 
   const cookie = req.headers.get("cookie");
   if (cookie) headers.cookie = cookie;
   const castoLine = req.headers.get("x-casto-line");
   const castoBadge = req.headers.get("x-casto-badge");
+  const authHeader = req.headers.get("authorization");
   if (castoLine) headers["x-casto-line"] = castoLine;
   if (castoBadge) headers["x-casto-badge"] = castoBadge;
+  if (authHeader) headers.authorization = authHeader;
+
+  return headers;
+}
+
+async function fetchAllSubjectsCatalog(
+  req: NextRequest
+): Promise<CatalogByType | null> {
+  const origin = resolveOrigin(req);
+  const headers = forwardSessionHeaders(req);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const res = await fetch(
-      `${origin}/api/courses?examType=${encodeURIComponent(examType)}`,
-      { headers, cache: "no-store", signal: controller.signal }
-    );
+    const res = await fetch(`${origin}/api/exams/all-subjects`, {
+      headers,
+      cache: "no-store",
+      signal: controller.signal,
+    });
     if (!res.ok) {
       if (process.env.PN_AI_DEBUG === "1") {
-        console.log(`[PN AI] catalog ${examType} HTTP ${res.status}`);
+        console.log(`[PN AI] all-subjects HTTP ${res.status}`);
       }
       return null;
     }
 
-    const payload = (await res.json().catch(() => null)) as CatalogPayload | null;
-    if (!payload || !Array.isArray(payload.courses) || payload.courses.length === 0) {
+    const data = (await res.json().catch(() => null)) as {
+      subjects?: AllSubjectsItem[];
+    } | null;
+    const items = Array.isArray(data?.subjects) ? data.subjects : [];
+    if (items.length === 0) {
       if (process.env.PN_AI_DEBUG === "1") {
-        console.log(`[PN AI] catalog ${examType} empty`);
+        console.log("[PN AI] all-subjects empty");
       }
       return null;
     }
-    return payload;
+
+    const grouped: Record<CatalogExamType, Map<string, CatalogCourse>> = {
+      "rn-nursing": new Map(),
+      "lpn-nursing": new Map(),
+    };
+
+    for (const item of items) {
+      const panel = item.panelSlug;
+      if (panel !== "rn-nursing" && panel !== "lpn-nursing") continue;
+
+      const title = formatCourseDropdownName(item.courseName || "").trim();
+      if (!title || title === "All Courses" || title === "Course") continue;
+
+      const courses = grouped[panel];
+      const subjectTitle = (item.name || "").trim();
+      const questions = Number(item.questionCount || 0);
+      const exams = Number(item.examCount || 0);
+      const existing = courses.get(title);
+
+      if (existing) {
+        existing.questionCount = (existing.questionCount || 0) + questions;
+        existing.examCount = (existing.examCount || 0) + exams;
+        if (subjectTitle) existing.subCategories?.push({ title: subjectTitle });
+      } else {
+        courses.set(title, {
+          title,
+          questionCount: questions,
+          examCount: exams,
+          subCategories: subjectTitle ? [{ title: subjectTitle }] : [],
+        });
+      }
+    }
+
+    const build = (panel: CatalogExamType): CatalogPayload | null => {
+      const courses = Array.from(grouped[panel].values());
+      if (courses.length === 0) return null;
+      return { examType: panel, count: courses.length, courses };
+    };
+
+    return {
+      "rn-nursing": build("rn-nursing") ?? { courses: [] },
+      "lpn-nursing": build("lpn-nursing") ?? { courses: [] },
+    };
   } catch (error) {
     if (process.env.PN_AI_DEBUG === "1") {
       console.log(
-        `[PN AI] catalog ${examType} failed: ${
+        `[PN AI] all-subjects failed: ${
           error instanceof Error ? error.message : "unknown"
         }`
       );
@@ -327,6 +407,50 @@ async function fetchCourseCatalog(
   }
 }
 
+async function getAllSubjectsCatalog(
+  req: NextRequest
+): Promise<CatalogByType | null> {
+  const cached = catalogState.__pnAiAllSubjectsCache;
+  if (cached && Date.now() - cached.timestamp < CATALOG_TTL_MS) {
+    return cached.payload;
+  }
+
+  const existing = catalogState.__pnAiAllSubjectsInFlight;
+  if (existing) return existing;
+
+  const promise = fetchAllSubjectsCatalog(req)
+    .then((payload) => {
+      if (payload) {
+        catalogState.__pnAiAllSubjectsCache = {
+          payload,
+          timestamp: Date.now(),
+        };
+      }
+      return payload;
+    })
+    .finally(() => {
+      catalogState.__pnAiAllSubjectsInFlight = null;
+    });
+
+  catalogState.__pnAiAllSubjectsInFlight = promise;
+  return promise;
+}
+
+async function fetchCourseCatalog(
+  req: NextRequest,
+  examType: CatalogExamType
+): Promise<CatalogPayload | null> {
+  const all = await getAllSubjectsCatalog(req);
+  const payload = all?.[examType];
+  if (!payload || !payload.courses || payload.courses.length === 0) {
+    if (process.env.PN_AI_DEBUG === "1") {
+      console.log(`[PN AI] catalog ${examType} empty`);
+    }
+    return null;
+  }
+  return payload;
+}
+
 function buildCatalogText(
   mode: CatalogMode,
   types: CatalogExamType[],
@@ -334,7 +458,7 @@ function buildCatalogText(
 ): string | null {
   const lines: string[] = [];
   let courseCount = 0;
-  let subjectCount = 0;
+  let questionCount = 0;
   let listedSubjects = 0;
 
   for (const [examType, payload] of entries) {
@@ -349,14 +473,16 @@ function buildCatalogText(
       const subjects = (course.subCategories || [])
         .map((subject) => (subject.title || "").trim())
         .filter(Boolean);
-      subjectCount += subjects.length;
 
       const exams = Number(course.examCount || 0);
       const questions = Number(course.questionCount || 0);
+      questionCount += questions;
+
+      // Match the front-end cards: report the question count (not the subject
+      // count) and the exam count, e.g. "ATI Exam-RN (44,144 questions, 787 exams)".
       const stats = [
-        subjects.length > 0 ? `${subjects.length} subjects` : "",
-        exams > 0 ? `${exams} exams` : "",
-        questions > 0 ? `${questions} questions` : "",
+        questions > 0 ? `${questions.toLocaleString()} questions` : "",
+        exams > 0 ? `${exams.toLocaleString()} exams` : "",
       ]
         .filter(Boolean)
         .join(", ");
@@ -377,7 +503,7 @@ function buildCatalogText(
 
   const scope = types.map((type) => PROGRAM_LABELS[type]).join(", ");
   lines.push(
-    `Catalog summary: ${courseCount} courses and ${subjectCount} subjects for ${scope}.`
+    `Catalog summary: ${courseCount} courses and ${questionCount.toLocaleString()} questions for ${scope}. Use the exact course names above (for example "ATI Exam-RN", "HESI Exam-RN") and quote question counts, not subject counts.`
   );
   return lines.join("\n");
 }
@@ -808,7 +934,10 @@ export async function POST(req: NextRequest) {
     messages?: unknown;
   } | null;
 
-  const messages = normalizeMessages(body?.messages);
+  const messages = normalizeMessages(body?.messages).map((message) => ({
+    ...message,
+    content: normalizeCourseNames(message.content),
+  }));
   if (messages.length === 0 || messages[messages.length - 1].role !== "user") {
     return errorResponse("Please send a question for PN AI.", 400);
   }

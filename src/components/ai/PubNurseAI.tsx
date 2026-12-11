@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bot,
   Loader2,
+  Maximize2,
   MessageCircleMore,
+  Minus,
   RotateCcw,
   Send,
   Sparkles,
@@ -28,7 +30,7 @@ const GREETING: ChatMessage = {
 };
 
 const SUGGESTIONS = [
-  "How do I start an RN nursing exam?",
+  "How do I start RN Exams Prep",
   "What courses are available?",
   "How do I verify my email?",
   "Where can I see my progress?",
@@ -103,24 +105,75 @@ function MessageBody({ text }: { text: string }) {
 let messageCounter = 0;
 const nextId = () => `pn-ai-${Date.now()}-${messageCounter++}`;
 
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
 export default function PubNurseAI() {
   const [open, setOpen] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState("");
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<DragState | null>(null);
+
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+  }, []);
+
+  const reset = useCallback(() => {
+    stop();
+    setMessages([GREETING]);
+    setInput("");
+    setError("");
+    window.setTimeout(() => inputRef.current?.focus(), 60);
+  }, [stop]);
+
+  // Closing (the X) cancels any in-flight answer and starts a fresh chat, so
+  // the next time PN AI is opened it does not resume the old conversation.
+  const close = useCallback(() => {
+    stop();
+    setOpen(false);
+    setMinimized(false);
+    setMessages([GREETING]);
+    setInput("");
+    setError("");
+  }, [stop]);
+
+  const openChat = useCallback(() => {
+    setMinimized(false);
+    setOpen(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
-    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 80);
+    const focusTimer = window.setTimeout(() => {
+      if (!minimized) inputRef.current?.focus();
+    }, 80);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        setOpen(false);
+        close();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -128,26 +181,61 @@ export default function PubNurseAI() {
       window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, minimized, close]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || minimized) return;
     const node = scrollRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [messages, streaming, open]);
+  }, [messages, streaming, open, minimized]);
 
-  const stop = () => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    setStreaming(false);
+  const handleDragStart = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button")) return;
+
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const rect = panel.getBoundingClientRect();
+    const margin = 8;
+    const baseLeft = rect.left - dragOffset.x;
+    const baseTop = rect.top - dragOffset.y;
+
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: dragOffset.x,
+      originY: dragOffset.y,
+      minX: margin - baseLeft,
+      maxX: window.innerWidth - margin - baseLeft - rect.width,
+      minY: margin - baseTop,
+      maxY: window.innerHeight - margin - baseTop - rect.height,
+    };
+
+    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const reset = () => {
-    stop();
-    setMessages([GREETING]);
-    setInput("");
-    setError("");
-    window.setTimeout(() => inputRef.current?.focus(), 60);
+  const handleDragMove = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    const nextX = drag.originX + (event.clientX - drag.startX);
+    const nextY = drag.originY + (event.clientY - drag.startY);
+
+    setDragOffset({
+      x: clamp(nextX, Math.min(drag.minX, drag.maxX), Math.max(drag.minX, drag.maxX)),
+      y: clamp(nextY, Math.min(drag.minY, drag.maxY), Math.max(drag.minY, drag.maxY)),
+    });
+  };
+
+  const handleDragEnd = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   const send = async (raw?: string) => {
@@ -241,8 +329,8 @@ export default function PubNurseAI() {
     <>
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={open ? "Close PN AI" : "Open PN AI, the PubNurse assistant"}
+        onClick={() => (open ? close() : openChat())}
+        aria-label={open ? "Close PN AI and start a new chat" : "Open PN AI, the PubNurse assistant"}
         aria-expanded={open}
         className="group fixed bottom-24 right-4 z-[10055] flex h-14 items-center gap-2 rounded-full bg-gradient-to-r from-teal-600 via-teal-600 to-sky-700 px-4 text-white shadow-xl shadow-teal-900/20 transition-all duration-200 hover:from-teal-500 hover:to-sky-600 hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-teal-300 active:scale-95 sm:right-6"
       >
@@ -260,12 +348,21 @@ export default function PubNurseAI() {
 
       {open && (
         <section
+          ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-label="PN AI, the PubNurse assistant"
+          style={{ transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` }}
           className="fixed bottom-40 right-4 z-[10060] flex max-h-[min(70vh,600px)] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-[#1E293B] sm:right-6 sm:w-[400px]"
         >
-          <header className="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-teal-600 to-sky-700 px-4 py-3 text-white dark:border-slate-700">
+          <header
+            onPointerDown={handleDragStart}
+            onPointerMove={handleDragMove}
+            onPointerUp={handleDragEnd}
+            onPointerCancel={handleDragEnd}
+            title="Drag to move"
+            className="flex cursor-grab touch-none select-none items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-teal-600 to-sky-700 px-4 py-3 text-white active:cursor-grabbing dark:border-slate-700"
+          >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
               <Sparkles className="h-4.5 w-4.5" />
             </div>
@@ -277,7 +374,7 @@ export default function PubNurseAI() {
                 </span>
               </p>
               <p className="truncate text-[11px] text-white/80">
-                PubNurse AI · app help only
+                {minimized ? "Chat minimized · drag or expand" : "PubNurse AI · app help only"}
               </p>
             </div>
             <button
@@ -291,14 +388,25 @@ export default function PubNurseAI() {
             </button>
             <button
               type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close PN AI"
+              onClick={() => setMinimized((value) => !value)}
+              aria-label={minimized ? "Expand PN AI" : "Minimize PN AI"}
+              title={minimized ? "Expand" : "Minimize"}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15 hover:text-white"
+            >
+              {minimized ? <Maximize2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close PN AI and start a new chat"
+              title="Close (starts a new chat next time)"
               className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
           </header>
 
+          {!minimized && (
           <div
             ref={scrollRef}
             aria-live="polite"
@@ -368,7 +476,9 @@ export default function PubNurseAI() {
               </div>
             )}
           </div>
+          )}
 
+          {!minimized && (
           <div className="border-t border-slate-100 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-[#1E293B]">
             <div className="flex items-end gap-2">
               <textarea
@@ -417,6 +527,7 @@ export default function PubNurseAI() {
               passwords. For account help, contact support.
             </p>
           </div>
+          )}
         </section>
       )}
     </>
