@@ -1056,6 +1056,18 @@ export function SubjectExamsHierarchyPage({
     return courseName || "all";
   }, [selectedCourseFilter, isMerged, isCombined, courseName]);
 
+  const selectedCourseOption = useMemo(() => {
+    if (!selectedCourseFilter || selectedCourseFilter === "all" || selectedCourseFilter === "All Courses") return null;
+    const needle = selectedCourseFilter.trim().toLowerCase();
+    if (!needle) return null;
+    return (
+      availableCourseOptions.find((c) => String(c.id).toLowerCase() === needle) ||
+      availableCourseOptions.find((c) => c.title.toLowerCase() === needle) ||
+      availableCourseOptions.find((c) => c.slug.toLowerCase() === needle) ||
+      null
+    );
+  }, [selectedCourseFilter, availableCourseOptions]);
+
   // Dynamic course toggle buttons matching subject-level courses (ATI, HESI, Examplify, General)
   const courseToggles = useMemo(() => {
     const isCurrentExit =
@@ -1076,29 +1088,32 @@ export function SubjectExamsHierarchyPage({
       }
     }
 
-    const seenLabels = new Set<string>();
+    const seenKeys = new Set<string>();
     const result: { title: string; slug: string; id: string; label: string; cleanTitle: string }[] = [];
 
     for (const c of filtered) {
       const label = formatCourseToggleLabel(c.title);
       const cleanTitle = formatCourseDropdownName(c.title) || c.title;
-      if (!seenLabels.has(label.toLowerCase())) {
-        seenLabels.add(label.toLowerCase());
-        result.push({ ...c, label, cleanTitle });
-      }
+      const key = String(c.id || c.slug || c.title || "").trim().toLowerCase();
+      if (!key || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      result.push({ ...c, label, cleanTitle });
     }
 
     return result;
   }, [availableCourseOptions, courseSlug, courseName, searchParams]);
 
-  const isCourseActive = (courseTitle: string): boolean => {
+  const isCourseActive = (course: { id: string; title: string; slug: string }): boolean => {
     if (!selectedCourseValue || selectedCourseValue === "all" || selectedCourseValue === "All Courses") {
       return false;
     }
     const s = selectedCourseValue.toLowerCase().trim();
-    const t = courseTitle.toLowerCase().trim();
-    if (s === t) return true;
+    const id = String(course.id || "").toLowerCase().trim();
+    const t = String(course.title || "").toLowerCase().trim();
+    const slug = String(course.slug || "").toLowerCase().trim();
+    if (s === id || s === t || s === slug) return true;
 
+    // Legacy fallback for old name-based URLs/state.
     const isAti = (v: string) => v.includes("ati") || v.includes("a-t");
     const isHesi = (v: string) => v.includes("hesi") || v.includes("h-s");
     const isExamplify = (v: string) => v.includes("exemplify") || v.includes("examplify") || v.includes("rhem");
@@ -1123,23 +1138,32 @@ export function SubjectExamsHierarchyPage({
 
     const toSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
+    // Resolve by stable ID/slug/title
+    const needle = selectedTitle.trim().toLowerCase();
+    const found = availableCourseOptions.find(
+      (c) =>
+        String(c.id).toLowerCase() === needle ||
+        c.title.toLowerCase() === needle ||
+        c.slug.toLowerCase() === needle
+    );
+    const selectedCourseName = found?.title || selectedTitle;
+
     // 2. If on a merged or combined subject (exams from all courses are loaded in memory),
     // filter in-place immediately without navigating away!
     if (isMerged || isCombined) {
-      applyCourse(selectedTitle);
+      applyCourse(selectedCourseName);
       return;
     }
 
     // 3. If on a single course and selecting current course:
-    if (courseName && courseName.toLowerCase() === selectedTitle.toLowerCase()) {
-      applyCourse(selectedTitle);
+    if (found?.id && String(found.id) === String(courseId)) {
+      applyCourse(selectedCourseName);
       return;
     }
-
-    // 4. Try finding the SAME subject in the selected course to stay at the Exam Level!
-    const found = availableCourseOptions.find(
-      (c) => c.title.toLowerCase() === selectedTitle.toLowerCase()
-    );
+    if (courseName && courseName.toLowerCase() === selectedCourseName.toLowerCase()) {
+      applyCourse(selectedCourseName);
+      return;
+    }
 
     const normalizeForCourseMatch = (s?: string) =>
       (s || "")
@@ -1508,27 +1532,65 @@ export function SubjectExamsHierarchyPage({
         }
       }
 
-      // Course filter check
-      const targetType = getTargetCourseType(selectedCourseValue);
-
-      if (targetType !== "all") {
-        const examCourse =
+      // Course filter check (supports renamed/custom backend course names, including exits)
+      if (selectedCourseValue && selectedCourseValue !== "all") {
+        const examCourseId = String((exam as any).courseGuidId || (exam as any).courseId || "").trim();
+        const examCourseName =
           (exam as ExamWithParentNames).courseName ||
           getCourseTitleForSubId(String((exam as any).subjectGuidId || (exam as any).subjectId || "")) ||
           "";
         const examTitle = exam.title || "";
-        const examClassification = getExamCourseClassification(examTitle, examCourse);
+        const selectedRaw = String(selectedCourseValue || "").trim();
+        const selectedId = String(selectedCourseOption?.id || "").trim();
+        const selectedName = String(selectedCourseOption?.title || selectedRaw).trim();
+        const selectedSlug = String(selectedCourseOption?.slug || "").trim().toLowerCase();
+        const selectedTypeSource = selectedCourseOption?.title || (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(selectedRaw) ? selectedRaw : "");
+        const targetType = getTargetCourseType(selectedTypeSource);
+        const isKnownFamily = targetType === "ati" || targetType === "hesi" || targetType === "examplify" || targetType === "general" || targetType === "kaplan";
 
-        if (examClassification !== targetType) {
-          if (examClassification === "unknown") {
-            const lowerCourse = examCourse.toLowerCase();
-            const lowerTarget = selectedCourseValue.toLowerCase();
-            if (!lowerCourse.includes(lowerTarget) && !lowerTarget.includes(lowerCourse)) {
-              return false;
+        const normalizeName = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const namesMatch = (a: string, b: string) => {
+          const na = normalizeName(a);
+          const nb = normalizeName(b);
+          if (!na || !nb) return false;
+          return na === nb || na.includes(nb) || nb.includes(na);
+        };
+
+        const examCourseSlug = (examCourseName || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+        const examClassification = getExamCourseClassification(examTitle, examCourseName);
+        const isSelectedOpaqueId = !selectedCourseOption && /^[0-9a-f-]{20,}$/i.test(selectedRaw);
+
+        // 1) Exact course ID match when both sides have IDs
+        if (selectedId && examCourseId) {
+          if (examCourseId !== selectedId) return false;
+        } else if (examCourseId && selectedRaw && examCourseId === selectedRaw) {
+          // exact raw id match
+        } else if (examCourseId && isSelectedOpaqueId && selectedRaw && examCourseId !== selectedRaw) {
+          return false;
+        } else if (isSelectedOpaqueId && !examCourseId) {
+          // Unresolved course ID with no exam course ID to compare against: keep (avoid false empty state)
+        } else {
+          // 2) Known course families (ATI/HESI/Examplify/General/Kaplan) use type matching
+          if (isKnownFamily) {
+            if (examClassification !== "unknown") {
+              if (examClassification !== targetType) return false;
+            } else if (examCourseName) {
+              // Unknown classification but we do have a course name: require a name/slug signal
+              const hasNameSignal = namesMatch(examCourseName, selectedName) || (selectedSlug && examCourseSlug && (examCourseSlug === selectedSlug || examCourseSlug.includes(selectedSlug) || selectedSlug.includes(examCourseSlug)));
+              if (!hasNameSignal) return false;
             }
-          } else {
-            return false;
+            // If classification is unknown and no course name/id is available, keep the exam (cannot prove mismatch)
+          } else if (examCourseName) {
+            // 3) Custom/backend-named courses (e.g. "Murkomen", "Regular RN Exams", exits with custom names)
+            // Match by actual backend course name/slug identity, not keyword buckets.
+            const matchedByName = namesMatch(examCourseName, selectedName);
+            const matchedBySlug = !!(selectedSlug && examCourseSlug && (examCourseSlug === selectedSlug || examCourseSlug.includes(selectedSlug) || selectedSlug.includes(examCourseSlug)));
+            if (!matchedByName && !matchedBySlug) return false;
           }
+          // 4) No exam course id/name available -> keep (avoid false "No exams match your filters")
         }
       }
 
@@ -1550,6 +1612,7 @@ export function SubjectExamsHierarchyPage({
     selectedProgramFilter,
     selectedCourseFilter,
     selectedCourseValue,
+    selectedCourseOption,
     selectedYear,
     selectedSeason,
     selectedSchool,
@@ -1723,12 +1786,12 @@ useEffect(() => {
                 </button>
               )}
               {courseToggles.map((c) => {
-                const isSelected = isCourseActive(c.title);
+                const isSelected = isCourseActive(c);
                 return (
                   <button
-                    key={c.title}
+                    key={c.id || c.title}
                     type="button"
-                    onClick={() => handleCourseChange(c.title)}
+                    onClick={() => handleCourseChange(c.id || c.title)}
                     className={`px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[10px] min-[360px]:text-[10.5px] sm:text-xs font-semibold transition-all cursor-pointer ${
                       isSelected
                         ? "bg-white dark:bg-[#1E293B] text-teal-700 dark:text-[#2FD9C4] font-bold shadow-xs border border-slate-200/80 dark:border-slate-700"

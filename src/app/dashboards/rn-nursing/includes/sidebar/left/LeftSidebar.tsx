@@ -20,6 +20,7 @@ import {
   UserCog,
   Headphones,
   MessageCircleQuestion,
+  MessagesSquare,
 } from "lucide-react";
 import { useLeftSidebar } from "@/lib/contexts/panel/layout/includes/sidebar/LeftSidebarContext";
 import { useThemeContext } from "@/lib/contexts/panel/layout/theme/PanelThemeContext";
@@ -588,6 +589,32 @@ export default function LeftSidebar() {
             {isCollapsed && hoveredItem === "My Subscriptions" && (
               <Tooltip x={tooltipPosition.x} y={tooltipPosition.y}>
                 My Subscriptions
+              </Tooltip>
+            )}
+          </div>
+        </Link>
+
+        {/* PubNurse Community */}
+        <Link href="/community" onClick={handleItemClick}>
+          <div
+            onClick={handleItemClick}
+            onMouseEnter={(e) => handleItemHover("PubNurse Community", e)}
+            onMouseLeave={handleMouseLeave}
+            className={`group relative flex items-center py-1.5 px-2 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer
+              ${!isOpened && "justify-center"}`}
+          >
+            <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform shrink-0">
+              <MessagesSquare className="w-4 h-4" />
+            </span>
+            {isOpened && (
+              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors truncate ${isMobile ? "text-xs" : "text-sm"}`}>
+                PubNurse Community
+              </span>
+            )}
+
+            {isCollapsed && hoveredItem === "PubNurse Community" && (
+              <Tooltip x={tooltipPosition.x} y={tooltipPosition.y}>
+                PubNurse Community
               </Tooltip>
             )}
           </div>

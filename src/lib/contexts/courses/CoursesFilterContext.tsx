@@ -16,6 +16,8 @@ export interface CoursesFilterContextType {
   setSelectedSchool: (s: string) => void;
   selectedCourse: string;
   setSelectedCourse: (c: string) => void;
+  selectedCourseId: string;
+  setSelectedCourseId: (id: string) => void;
   selectedSubject: string;
   setSelectedSubject: (sub: string) => void;
   selectedYear: string;
@@ -49,6 +51,8 @@ export const defaultCoursesFilterContext: CoursesFilterContextType = {
   setSelectedSchool: () => {},
   selectedCourse: "All Courses",
   setSelectedCourse: () => {},
+  selectedCourseId: "all",
+  setSelectedCourseId: () => {},
   selectedSubject: "All Subjects",
   setSelectedSubject: () => {},
   selectedYear: "All Years",
@@ -98,9 +102,10 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
     const s = searchParams?.get("school");
     return s && s !== "all" ? s : "All Schools";
   });
-  const [selectedCourse, setSelectedCourseState] = useState<string>(() => {
+  const [selectedCourse, setSelectedCourseState] = useState<string>("All Courses");
+  const [selectedCourseId, setSelectedCourseIdState] = useState<string>(() => {
     const c = searchParams?.get("course");
-    return c && c !== "all" ? c : "All Courses";
+    return c && c !== "all" ? c : "all";
   });
   const [selectedSubject, setSelectedSubjectState] = useState<string>(() => {
     const sub = searchParams?.get("subject");
@@ -288,8 +293,12 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
 
   const setSelectedCourse = useCallback((c: string) => {
     setSelectedCourseState(c);
+  }, []);
+
+  const setSelectedCourseId = useCallback((id: string) => {
+    const val = !id || id === "All Courses" ? "all" : id;
+    setSelectedCourseIdState(val);
     if (typeof window !== "undefined") {
-      const val = c === "All Courses" ? "all" : c;
       window.dispatchEvent(new CustomEvent("pubnurse-course-change", { detail: { course: val } }));
     }
   }, []);
@@ -328,10 +337,12 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
       }
     };
     const handleCourseChange = (e: Event) => {
-      const custom = e as CustomEvent<{ course: string }>;
-      if (custom.detail?.course !== undefined) {
-        const val = custom.detail.course === "all" ? "All Courses" : custom.detail.course;
-        setSelectedCourseState(val);
+      const custom = e as CustomEvent<{ course: string; courseId?: string }>;
+      const incoming = custom.detail?.courseId ?? custom.detail?.course;
+      if (incoming !== undefined) {
+        const val = !incoming || incoming === "all" || incoming === "All Courses" ? "all" : String(incoming);
+        setSelectedCourseIdState(val);
+        if (val === "all") setSelectedCourseState("All Courses");
       }
     };
     const handleSubjectChange = (e: Event) => {
@@ -425,7 +436,8 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
 
     const crs = searchParams.get("course");
     if (crs) {
-      setSelectedCourseState(crs === "all" ? "All Courses" : crs);
+      setSelectedCourseIdState(crs === "all" ? "all" : crs);
+      if (crs === "all") setSelectedCourseState("All Courses");
     }
 
     const sub = searchParams.get("subject");
@@ -472,8 +484,8 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
       url.searchParams.delete("school");
     }
 
-    if (selectedCourse !== "All Courses" && selectedCourse !== "all") {
-      url.searchParams.set("course", selectedCourse);
+    if (selectedCourseId && selectedCourseId !== "all") {
+      url.searchParams.set("course", selectedCourseId);
     } else {
       url.searchParams.delete("course");
     }
@@ -506,18 +518,19 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
       Boolean(searchQuery.trim()) ||
       selectedProgram !== "All Programmes" ||
       (selectedSchool !== "All Schools" && selectedSchool !== "all") ||
-      (selectedCourse !== "All Courses" && selectedCourse !== "all") ||
+      (selectedCourseId !== "all") ||
       (selectedSubject !== "All Subjects" && selectedSubject !== "all") ||
       (selectedYear !== "All Years" && selectedYear !== "all") ||
       (selectedSeason !== "All Seasons" && selectedSeason !== "all")
     );
-  }, [searchQuery, selectedProgram, selectedSchool, selectedCourse, selectedSubject, selectedYear, selectedSeason]);
+  }, [searchQuery, selectedProgram, selectedSchool, selectedCourseId, selectedSubject, selectedYear, selectedSeason]);
 
   const clearAllFilters = useCallback(() => {
     setSearchQuery("");
     setSelectedProgram("All Programmes");
     setSelectedSchoolState("All Schools");
     setSelectedCourseState("All Courses");
+    setSelectedCourseIdState("all");
     setSelectedSubjectState("All Subjects");
     setSelectedYearState("All Years");
     setSelectedSeasonState("All Seasons");
@@ -541,6 +554,8 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
       setSelectedSchool,
       selectedCourse,
       setSelectedCourse,
+      selectedCourseId,
+      setSelectedCourseId,
       selectedSubject,
       setSelectedSubject,
       selectedYear,
@@ -571,6 +586,8 @@ export function CoursesFilterProvider({ children }: { children: React.ReactNode 
       setSelectedSchool,
       selectedCourse,
       setSelectedCourse,
+      selectedCourseId,
+      setSelectedCourseId,
       selectedSubject,
       setSelectedSubject,
       selectedYear,

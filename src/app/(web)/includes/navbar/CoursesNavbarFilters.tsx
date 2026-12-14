@@ -47,6 +47,8 @@ export default function CoursesNavbarFilters({
     setSelectedSchool,
     selectedCourse,
     setSelectedCourse,
+    selectedCourseId,
+    setSelectedCourseId,
     selectedYear,
     setSelectedYear,
     selectedSeason,
@@ -150,8 +152,9 @@ export default function CoursesNavbarFilters({
     return match || "All Courses";
   }, [selectedCourse, availableCourses]);
 
-  // Safely reset selectedCourse if it does not belong to the newly active track's available courses
+  // Name-based reset is only safe when no course ID is selected (legacy name mode).
   useEffect(() => {
+    if (selectedCourseId && selectedCourseId !== "all") return;
     if (!selectedCourse || selectedCourse === "All Courses" || selectedCourse === "all") return;
     const isPresent = availableCourses.some(
       (c) =>
@@ -161,8 +164,9 @@ export default function CoursesNavbarFilters({
     );
     if (!isPresent && availableCourses.length > 1) {
       setSelectedCourse("All Courses");
+      setSelectedCourseId("all");
     }
-  }, [availableCourses, selectedCourse, setSelectedCourse]);
+  }, [availableCourses, selectedCourse, selectedCourseId, setSelectedCourse, setSelectedCourseId]);
 
   const availableSchools = useMemo(() => {
     const list = Array.isArray(schools) ? schools : [];

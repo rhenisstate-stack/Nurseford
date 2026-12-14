@@ -11,6 +11,7 @@ import {
   UserCog,
   Headphones,
   MessageCircleQuestion,
+  MessagesSquare,
   X,
   Zap,
   ArrowRight,
@@ -182,7 +183,19 @@ export default function CoursesLeftSidebar() {
             </div>
           </Link>
 
-          {/* 5. User Account Credentials & Profile */}
+          {/* 5. PubNurse Community */}
+          <Link href="/community" onClick={handleItemClick}>
+            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
+              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform shrink-0">
+                <MessagesSquare className="w-4 h-4" />
+              </span>
+              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
+                PubNurse Community
+              </span>
+            </div>
+          </Link>
+
+          {/* 6. User Account Credentials & Profile */}
           <Link
             href={isLpn ? "/dashboards/lpn-nursing/auth/account/edit" : "/dashboards/rn-nursing/auth/account/edit"}
             onClick={handleItemClick}
@@ -197,7 +210,7 @@ export default function CoursesLeftSidebar() {
             </div>
           </Link>
 
-          {/* 6. Contact Support */}
+          {/* 7. Contact Support */}
           <Link href="/pages/contact-us" onClick={handleItemClick}>
             <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
               <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400 group-hover:scale-105 transition-transform shrink-0">
@@ -209,7 +222,7 @@ export default function CoursesLeftSidebar() {
             </div>
           </Link>
 
-          {/* 7. Need Help / Assistance */}
+          {/* 8. Need Help / Assistance */}
           <Link href="/pages/contact-us" onClick={handleItemClick}>
             <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
               <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 group-hover:scale-105 transition-transform shrink-0">

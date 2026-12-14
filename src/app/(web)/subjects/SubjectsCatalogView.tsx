@@ -144,6 +144,8 @@ export default function SubjectsCatalogView() {
     setSelectedProgram,
     selectedCourse,
     setSelectedCourse,
+    selectedCourseId,
+    setSelectedCourseId,
     selectedSchool,
     selectedYear,
     selectedSeason,
@@ -211,14 +213,18 @@ export default function SubjectsCatalogView() {
 
   const handleTrackSwitch = (track: "rn" | "lpn") => {
     setActiveTrack(track);
-    // If a course is selected that does not belong to the newly selected track, reset to "All Courses"
-    if (selectedCourse && selectedCourse !== "All Courses" && selectedCourse !== "all") {
-      const currentNorm = formatCourseDropdownName(selectedCourse).toLowerCase();
-      const isStillValid =
-        (track === "rn" && (/rn\b/i.test(currentNorm) || !/lpn|pn\b/i.test(currentNorm))) ||
-        (track === "lpn" && (/lpn|pn\b/i.test(currentNorm) || /kap-?lan/i.test(currentNorm)));
-      if (!isStillValid) {
-        setSelectedCourse("All Courses");
+    // If a selected course (by id) does not belong to the new track, reset it.
+    if (selectedCourseId && selectedCourseId !== "all") {
+      const selected = subjects.find((s) => String(s.courseId) === String(selectedCourseId));
+      if (selected) {
+        const belongsToTrack =
+          track === "rn"
+            ? (selected.panelSlug === "rn-nursing" || /rn/i.test(selected.programName || "") || (!/lpn|pn/i.test(selected.programName || "") && selected.panelSlug !== "lpn-nursing"))
+            : (selected.panelSlug === "lpn-nursing" || /lpn|pn/i.test(selected.programName || ""));
+        if (!belongsToTrack) {
+          setSelectedCourseId("all");
+          setSelectedCourse("All Courses");
+        }
       }
     }
     if (typeof window !== "undefined") {
@@ -392,8 +398,10 @@ export default function SubjectsCatalogView() {
         }
       }
 
-      // 3. Course Filter
-      if (selectedCourse && selectedCourse !== "All Courses") {
+      // 3. Course Filter (ID-first; name fallback for legacy/URL-entered values)
+      if (selectedCourseId && selectedCourseId !== "all") {
+        if (String(sub.courseId || "") !== String(selectedCourseId)) return false;
+      } else if (selectedCourse && selectedCourse !== "All Courses") {
         const scNorm = formatCourseDropdownName(selectedCourse).toLowerCase().trim();
         const subCourseNorm = formatCourseDropdownName(sub.courseName || "").toLowerCase().trim();
         if (scNorm !== subCourseNorm && !subCourseNorm.includes(scNorm) && !scNorm.includes(subCourseNorm)) {
@@ -427,7 +435,7 @@ export default function SubjectsCatalogView() {
 
       return true;
     });
-  }, [subjects, searchQuery, selectedProgram, selectedCourse, selectedSchool, selectedYear, selectedSeason]);
+  }, [subjects, searchQuery, selectedProgram, selectedCourse, selectedCourseId, selectedSchool, selectedYear, selectedSeason]);
 
   // Partition subjects into RN Nursing, LPN Nursing, and Exit Exam tracks
   // When no specific course filter is active, merge subjects belonging to the same clinical specialty
@@ -440,7 +448,7 @@ export default function SubjectsCatalogView() {
     combinedSubjects,
     combinedExitSubjects,
   } = useMemo(() => {
-    const isCourseFiltered = Boolean(selectedCourse && selectedCourse !== "All Courses" && selectedCourse !== "all");
+    const isCourseFiltered = Boolean((selectedCourseId && selectedCourseId !== "all") || (selectedCourse && selectedCourse !== "All Courses" && selectedCourse !== "all"));
 
     const rawRn: UnifiedSubject[] = [];
     const rawLpn: UnifiedSubject[] = [];
@@ -593,7 +601,7 @@ export default function SubjectsCatalogView() {
       combinedSubjects: combined,
       combinedExitSubjects: combinedExit,
     };
-  }, [filteredSubjects, selectedCourse]);
+  }, [filteredSubjects, selectedCourse, selectedCourseId]);
 
   // Sync current visible cards count to filter context
   const totalVisibleCards = useMemo(() => {
@@ -625,24 +633,24 @@ export default function SubjectsCatalogView() {
       return true;
     });
 
-    const map = new Map<string, { rawValue: string; displayName: string; examCount: number; subjectCount: number }>();
+    const map = new Map<string, { id: string; displayName: string; examCount: number; subjectCount: number }>();
 
     matchingSubs.forEach((s) => {
-      const raw = s.courseName || "";
-      if (!raw) return;
-      const display = formatCourseDropdownName(raw);
+      const id = String(s.courseId || "").trim();
+      const raw = (s.courseName || "").trim();
+      if (!id || !raw) return;
+      const display = formatCourseDropdownName(raw) || raw;
       if (!display || display === "All Courses" || display === "Course") return;
 
-      const existing = map.get(display);
+      const existing = map.get(id);
       if (existing) {
         existing.examCount += s.examCount || 0;
         existing.subjectCount += 1;
+        // Keep label in sync with latest backend name for this course id.
+        existing.displayName = display;
       } else {
-        const matchedDynamic = (dynamicCourses || []).find(
-          (dc) => formatCourseDropdownName(dc).toLowerCase().trim() === display.toLowerCase().trim()
-        );
-        map.set(display, {
-          rawValue: matchedDynamic || raw,
+        map.set(id, {
+          id,
           displayName: display,
           examCount: s.examCount || 0,
           subjectCount: 1,
@@ -651,7 +659,7 @@ export default function SubjectsCatalogView() {
     });
 
     return Array.from(map.values()).sort((a, b) => compareCourses(a.displayName, b.displayName));
-  }, [subjects, activeTrack, selectedProgram, dynamicCourses]);
+  }, [subjects, activeTrack, selectedProgram]);
 
   // Total unique specialty counts per track (stable across course filtering)
   const totalTrackCounts = useMemo(() => {
@@ -674,31 +682,41 @@ export default function SubjectsCatalogView() {
     };
   }, [subjects]);
 
-  // Course toggle helpers
-  const isCourseActive = (courseItem: { rawValue: string; displayName: string }) => {
-    if (!selectedCourse || selectedCourse === "All Courses" || selectedCourse === "all") return false;
-    const currentNorm = formatCourseDropdownName(selectedCourse).toLowerCase().trim();
-    const displayNorm = courseItem.displayName.toLowerCase().trim();
-    return (
-      selectedCourse === courseItem.rawValue ||
-      selectedCourse === courseItem.displayName ||
-      currentNorm === displayNorm ||
-      currentNorm.includes(displayNorm) ||
-      displayNorm.includes(currentNorm)
-    );
+  // Course toggle helpers (ID-based to avoid flicker when backend renames courses)
+  const isCourseActive = (courseItem: { id: string; displayName: string }) => {
+    return !!selectedCourseId && selectedCourseId !== "all" && String(selectedCourseId) === String(courseItem.id);
   };
 
-  const isAllCoursesActive = !selectedCourse || selectedCourse === "All Courses" || selectedCourse === "all";
+  const isAllCoursesActive = !selectedCourseId || selectedCourseId === "all";
 
-  const handleCourseToggle = (courseItem: { rawValue: string; displayName: string }) => {
+  useEffect(() => {
+    if (!selectedCourseId || selectedCourseId === "all") {
+      if (selectedCourse !== "All Courses") setSelectedCourse("All Courses");
+      return;
+    }
+    const match = availableTrackCourses.find((c) => String(c.id) === String(selectedCourseId));
+    if (match) {
+      // Keep display name in sync with live backend name for the selected course ID.
+      if (selectedCourse !== match.displayName) setSelectedCourse(match.displayName);
+    } else if (subjects.length > 0) {
+      // Selected course ID is not present in current track/data; reset to avoid stale-name filtering.
+      setSelectedCourseId("all");
+      setSelectedCourse("All Courses");
+    }
+  }, [selectedCourseId, availableTrackCourses, subjects.length, selectedCourse, setSelectedCourse, setSelectedCourseId]);
+
+  const handleCourseToggle = (courseItem: { id: string; displayName: string }) => {
     if (isCourseActive(courseItem)) {
+      setSelectedCourseId("all");
       setSelectedCourse("All Courses");
     } else {
-      setSelectedCourse(courseItem.rawValue);
+      setSelectedCourseId(courseItem.id);
+      setSelectedCourse(courseItem.displayName);
     }
   };
 
   const handleAllCoursesToggle = () => {
+    setSelectedCourseId("all");
     setSelectedCourse("All Courses");
   };
 
@@ -887,7 +905,7 @@ export default function SubjectsCatalogView() {
                   const active = isCourseActive(course);
                   return (
                     <button
-                      key={course.displayName}
+                      key={course.id}
                       type="button"
                       onClick={() => handleCourseToggle(course)}
                       className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1 2xl:px-3 2xl:py-1.5 rounded-lg sm:rounded-xl text-[10px] min-[360px]:text-[10.5px] sm:text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
