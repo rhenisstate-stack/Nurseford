@@ -43,6 +43,9 @@ const EXCLUDED_SEGMENTS = new Set([
   "ATI_TEAS",
   "TEAS",
   "HESI_A2",
+  "NCLEX",
+  "NCLEX_RN",
+  "NCLEX_PN",
   "CNA",
   "GED",
   "PRE_NURSING",
@@ -52,13 +55,13 @@ const EXCLUDED_SEGMENTS = new Set([
 ]);
 
 const EXCLUDED_NAME_RE =
-  /\b(?:ati[\s\-]*teas|teas[\s\-]*7|teas|hesi[\s\-]*a2|accuplacer|ged|cna|pre[-\s]*nursing|certification|explicit\s+dynamic)\b/i;
+  /\b(?:ati[\s\-]*teas|teas[\s\-]*7|teas|hesi[\s\-]*a2|nclex(?:[\s\-]*(?:rn|pn))?|accuplacer|ged|cna|pre[-\s]*nursing|certification|explicit\s+dynamic)\b/i;
 
 const RN_NURSING_OR_EXIT_RE =
-  /^(?:RN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?RN|.*\bRN\b.*\bExit\b|.*NCLEX[\s\-]*RN.*)$/i;
+  /^(?:RN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?RN|.*\bRN\b.*\bExit\b)$/i;
 
 const LPN_NURSING_OR_EXIT_RE =
-  /^(?:LPN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?(?:LPN|PN)|.*\b(?:LPN|PN)\b.*\bExit\b|.*NCLEX[\s\-]*PN.*)$/i;
+  /^(?:LPN[\s\-]*(?:Nursing|Exit)(?:\s*Exams?)?(?:\s*GROUP)?|EXIT[\s\-]*(?:ATI|HESI)?[\s\-]*(?:Exams?[\s\-]*)?(?:LPN|PN)|.*\b(?:LPN|PN)\b.*\bExit\b)$/i;
 
 const GENERIC_EXIT_RE = /\bExit\s*Exams?(?:\s*GROUP)?\b/i;
 
@@ -84,16 +87,14 @@ export function isAllowedNursingProgram(
   const isRn =
     seg === "RN_NURSING" ||
     seg === "RN_EXIT" ||
-    seg === "NCLEX_RN" ||
     RN_NURSING_OR_EXIT_RE.test(label) ||
-    /\b(?:rn|nclex[\s\-]*rn)\b/i.test(label);
+    /\brn\b/i.test(label);
 
   const isLpn =
     seg === "LPN_NURSING" ||
     seg === "LPN_EXIT" ||
-    seg === "NCLEX_PN" ||
     LPN_NURSING_OR_EXIT_RE.test(label) ||
-    /\b(?:lpn|pn|nclex[\s\-]*pn)\b/i.test(label);
+    /\b(?:lpn|pn)\b/i.test(label);
 
   if (scope === "rn-nursing") return isRn && !isLpn;
   if (scope === "lpn-nursing") return isLpn && !isRn;
@@ -115,10 +116,10 @@ export function isAllowedNursingAssessment(
   if (!label || EXCLUDED_NAME_RE.test(label)) return false;
   const isRn =
     RN_NURSING_OR_EXIT_RE.test(label) ||
-    /\b(?:rn|nclex[\s\-]*rn)\b/i.test(label);
+    /\brn\b/i.test(label);
   const isLpn =
     LPN_NURSING_OR_EXIT_RE.test(label) ||
-    /\b(?:lpn|pn|nclex[\s\-]*pn)\b/i.test(label);
+    /\b(?:lpn|pn)\b/i.test(label);
   if (scope === "rn-nursing") return isRn && !isLpn;
   if (scope === "lpn-nursing") return isLpn && !isRn;
   return isRn || isLpn || GENERIC_EXIT_RE.test(label);
@@ -156,10 +157,8 @@ export function isAllowedNursingCourse(
   if (
     seg === "RN_NURSING" ||
     seg === "RN_EXIT" ||
-    seg === "NCLEX_RN" ||
     seg === "LPN_NURSING" ||
-    seg === "LPN_EXIT" ||
-    seg === "NCLEX_PN"
+    seg === "LPN_EXIT"
   ) {
     return isAllowedNursingProgram({ segment: seg }, scope);
   }
@@ -167,11 +166,11 @@ export function isAllowedNursingCourse(
   const combinedTitle = normalizedSeg ? `${title} ${normalizedSeg}`.trim() : title;
 
   const isRnCourse =
-    /\b(?:rn|grn|nclex[\s\-]*rn)\b|\b(?:rhenis|rhemplify|rhemify|examplify|exemplify|exit)[^a-z0-9]*.*\brn\b|rhenis\s+general\s+exams/i.test(
+    /\b(?:rn|grn)\b|\b(?:rhenis|rhemplify|rhemify|examplify|exemplify|exit)[^a-z0-9]*.*\brn\b|rhenis\s+general\s+exams/i.test(
       combinedTitle
     );
   const isLpnCourse =
-    /\b(?:lpn|pn|nclex[\s\-]*pn)\b|kap[\s\-]*lan\s+exams/i.test(combinedTitle);
+    /\b(?:lpn|pn)\b|kap[\s\-]*lan\s+exams/i.test(combinedTitle);
   const isExitCourse = /\bexit\b/i.test(combinedTitle);
 
   if (scope === "rn-nursing") return isRnCourse && !isLpnCourse;
@@ -264,14 +263,12 @@ export function isAllowedNursingExamSession(
   const isLpn =
     seg === "LPN_NURSING" ||
     seg === "LPN_EXIT" ||
-    seg === "NCLEX_PN" ||
-    /\b(?:lpn|pn|lpn-nursing|lpn nursing|lpn-exit|nclex[\s\-]*pn|kap-lan)\b/i.test(allText);
+    /\b(?:lpn|pn|lpn-nursing|lpn nursing|lpn-exit|kap-lan)\b/i.test(allText);
 
   const isRn =
     seg === "RN_NURSING" ||
     seg === "RN_EXIT" ||
-    seg === "NCLEX_RN" ||
-    /\b(?:rn|rn-nursing|rn nursing|rn-exit|nclex[\s\-]*rn)\b/i.test(allText);
+    /\b(?:rn|rn-nursing|rn nursing|rn-exit)\b/i.test(allText);
 
   if (scope === "rn-nursing") {
     if (isLpn && !isRn) {

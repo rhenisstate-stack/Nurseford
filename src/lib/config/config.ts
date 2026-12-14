@@ -18,8 +18,8 @@ export const APP_ENV = process.env.SKEW_LINE_APP_ENV || "live";
 export const APP_DEBUG = process.env.SKEW_LINE_APP_DEBUG === "true";
 export const APP_TIMEZONE = process.env.SKEW_LINE_APP_TIMEZONE || "UTC";
 export const APP_LOCALE = process.env.SKEW_LINE_APP_LOCALE || "en";
-export const APP_DOMAIN = process.env.SKEW_LINE_APP_DOMAIN || "http://localhost:3000";
-export const APP_KEY = process.env.SKEW_LINE_APP_KEY || "WEBSITE_10";
+export const APP_DOMAIN = process.env.SKEW_LINE_APP_DOMAIN || "https://pubnurse.com";
+export const APP_KEY = process.env.SKEW_LINE_APP_KEY || "WEBSITE_2";
 
 // -----------------------------------------------------------------------------
 // CONTACT & SOCIAL MEDIA

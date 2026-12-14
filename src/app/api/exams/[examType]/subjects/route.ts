@@ -192,11 +192,7 @@ async function fetchBackendSubjects(examType: string, req: NextRequest): Promise
 
   const mapped: BackendSubject[] = filtered.map((c, i) => {
     const rawName = c.name?.trim() || "";
-    const name = rawName
-      .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
-      .replace(/exemplify/gi, "Examplify")
-      .replace(/rhenis\s*/gi, "")
-      .trim();
+    const name = rawName;
     const guid = c.guidId || (typeof c.id === "string" && c.id.includes("-") ? c.id : undefined);
     const slug = toSlug(name);
     const liveSubjectsCount = toNumber(c.subjectsCount ?? c.coursesCount, 0);

@@ -73,7 +73,7 @@ function fetchAllSubjectsCourseLookup(): Promise<Map<string, string>> {
   if (allSubjectsCourseLookupPromise) {
     return allSubjectsCourseLookupPromise;
   }
-  allSubjectsCourseLookupPromise = fetch("/api/exams/all-subjects", { cache: "force-cache" })
+  allSubjectsCourseLookupPromise = fetch("/api/exams/all-subjects", { cache: "no-store" })
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       const map = new Map<string, string>();
@@ -669,10 +669,7 @@ export function SubjectExamsHierarchyPage({
           ? "All Nursing Subjects"
           : isMerged
           ? (panelSlug === "lpn-nursing" ? "LPN Nursing Exams" : "RN Nursing Exams")
-          : (firstItem?.courseName || currentCached?.courseName || courseName || "")
-              .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
-              .replace(/rhenis\s*/gi, "")
-              .trim();
+          : (firstItem?.courseName || currentCached?.courseName || courseName || "").trim();
 
         const sortedExams = [...uniqueItems].sort((a, b) => {
           const yrB = extractExamYear(b.title, resolvedSubName, b.year, b.createdAt) ?? 0;
@@ -904,24 +901,28 @@ export function SubjectExamsHierarchyPage({
     return Array.from(schools).sort((a, b) => a.localeCompare(b));
   }, [exams, dynamicCourseName, courseSlug]);
 
-  // Programme filter options (canonical order, deduplicated & normalized)
+  // Programme filter options (canonical order, deduplicated & normalized, excluding NCLEX)
   const availableProgramOptions = useMemo(() => {
     const set = new Set<string>();
     CANONICAL_PROGRAM_ORDER.forEach((p) => set.add(p));
     if (Array.isArray(programs)) {
       programs.forEach((p) => {
-        if (p?.name) {
+        if (p?.name && !/nclex/i.test(p.name)) {
           const formatted = formatProgramDropdownName(p.name);
-          if (formatted) set.add(formatted);
+          if (formatted && !/nclex/i.test(formatted)) {
+            set.add(formatted);
+          }
         }
       });
     }
-    return Array.from(set).sort((a, b) => {
-      const rankA = getProgramRank(a);
-      const rankB = getProgramRank(b);
-      if (rankA !== rankB) return rankA - rankB;
-      return a.localeCompare(b);
-    });
+    return Array.from(set)
+      .filter((p) => !/nclex/i.test(p))
+      .sort((a, b) => {
+        const rankA = getProgramRank(a);
+        const rankB = getProgramRank(b);
+        if (rankA !== rankB) return rankA - rankB;
+        return a.localeCompare(b);
+      });
   }, [programs]);
 
   const selectedProgramValue = useMemo(() => {
@@ -1003,7 +1004,7 @@ export function SubjectExamsHierarchyPage({
     exams.forEach((e) => {
       const subKey = String((e as any).subjectGuidId || (e as any).subjectId || "");
       const cn = (e as ExamWithParentNames).courseName || getCourseTitleForSubId(subKey);
-      if (cn && !seen.has(cn.toLowerCase())) {
+      if (cn && !/nclex/i.test(cn) && !seen.has(cn.toLowerCase())) {
         const s = toSlug(cn);
         list.push({ title: cn, slug: s, id: s });
         seen.add(cn.toLowerCase());
@@ -1012,7 +1013,7 @@ export function SubjectExamsHierarchyPage({
     });
 
     // 2. Include current route course if single-course
-    if (courseName && courseId && !isMerged) {
+    if (courseName && courseId && !isMerged && !/nclex/i.test(courseName)) {
       const curSlug = courseSlug || toSlug(courseName);
       if (!seen.has(courseName.toLowerCase())) {
         list.push({ title: courseName, slug: curSlug, id: courseId });
@@ -1021,14 +1022,8 @@ export function SubjectExamsHierarchyPage({
       }
     }
 
-    // 3 & 4. Fallback course options for single-course pages only.
-    //    On merged/combined subject pages `exams` already contains every course
-    //    that has this subject (loaded via mergedIds), so adding dashboard courses
-    //    would create empty pills (e.g. Kaplan on RN, General on LPN).
+    // 3. Include dynamic dashboard courses for single-course pages only (no hardcoded fallback courses).
     if (!isMerged && !isCombined) {
-      // Include dashboard courses so user can select any course.
-      // Never mix the opposite nursing track into these pills (e.g. LPN Kaplan
-      // leaking onto RN pages); combined RN+LPN pages skip this block entirely.
       if (Array.isArray(dashboardCourses)) {
         const oppositeExamType =
           normalizedExamType === "rn-nursing"
@@ -1039,7 +1034,7 @@ export function SubjectExamsHierarchyPage({
         dashboardCourses
           .filter((c) => !oppositeExamType || c.examType !== oppositeExamType)
           .forEach((c) => {
-            if (c.title && !seen.has(c.title.toLowerCase())) {
+            if (c.title && !/nclex/i.test(c.title) && !seen.has(c.title.toLowerCase())) {
               const s = toSlug(c.title);
               const cid = c.guidId || String(c.id);
               list.push({ title: c.title, slug: s, id: cid });
@@ -1048,24 +1043,6 @@ export function SubjectExamsHierarchyPage({
             }
           });
       }
-
-      // Default baseline courses if dashboardCourses is still loading (prevents button flicker).
-      // Note: LPN has no "General Exams" course, so it is intentionally omitted there.
-      const defaults =
-        normalizedExamType === "rn-nursing"
-          ? ["ATI Exam-RN", "HESI Exam-RN", "Examplify Practice-RN", "General Exams"]
-          : normalizedExamType === "lpn-nursing"
-            ? ["ATI Exam-LPN", "HESI Exam-PN", "Examplify Practice-PN"]
-            : [];
-
-      defaults.forEach((defTitle) => {
-        const s = toSlug(defTitle);
-        if (!seen.has(defTitle.toLowerCase()) && !seen.has(s.toLowerCase())) {
-          list.push({ title: defTitle, slug: s, id: s });
-          seen.add(defTitle.toLowerCase());
-          seen.add(s.toLowerCase());
-        }
-      });
     }
 
     return list.sort((a, b) => compareCourses(a.title, b.title));
@@ -1104,7 +1081,7 @@ export function SubjectExamsHierarchyPage({
 
     for (const c of filtered) {
       const label = formatCourseToggleLabel(c.title);
-      const cleanTitle = formatCourseDropdownName(c.title) || `${label} Exams`;
+      const cleanTitle = formatCourseDropdownName(c.title) || c.title;
       if (!seenLabels.has(label.toLowerCase())) {
         seenLabels.add(label.toLowerCase());
         result.push({ ...c, label, cleanTitle });
@@ -1757,9 +1734,9 @@ useEffect(() => {
                         ? "bg-white dark:bg-[#1E293B] text-teal-700 dark:text-[#2FD9C4] font-bold shadow-xs border border-slate-200/80 dark:border-slate-700"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                     }`}
-                    title={c.cleanTitle || formatCourseDropdownName(c.title) || `${c.label} Exams`}
+                    title={c.cleanTitle || formatCourseDropdownName(c.title) || c.title}
                   >
-                    {c.label}
+                    {c.cleanTitle || c.title}
                   </button>
                 );
               })}

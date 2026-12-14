@@ -11,7 +11,6 @@ import { convertBackendKeysToCamel } from "@/lib/utils/convertors/pascalToCamelC
 import { extractExamYear } from "@/lib/utils/exams/extractExamYear";
 import { resolveExamSeason } from "@/lib/utils/exams/resolveExamSeason";
 import { resolveExamSchool } from "@/lib/utils/exams/resolveExamSchool";
-import { formatCourseDropdownName } from "@/lib/utils/exams/formatCourseDropdownName";
 import { compareSubjects } from "@/lib/utils/exams/formatSubjectOrder";
 
 export interface UnifiedSubject {
@@ -38,9 +37,9 @@ export interface UnifiedSubject {
 
 // Global in-memory cache surviving HMR reloads (TTL: 30 minutes)
 const globalCache = globalThis as unknown as {
-  __allSubjectsCache?: UnifiedSubject[];
-  __allSubjectsTimestamp?: number;
-  __allSubjectsRefreshPromise?: Promise<void> | null;
+  __allSubjectsCacheV2?: UnifiedSubject[];
+  __allSubjectsTimestampV2?: number;
+  __allSubjectsRefreshPromiseV2?: Promise<void> | null;
 };
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
@@ -95,8 +94,8 @@ export async function GET(req: NextRequest) {
   const forceRefresh = req.nextUrl.searchParams.get("forceRefresh") === "true";
   const now = Date.now();
 
-  let cachedSubjects = globalCache.__allSubjectsCache ?? null;
-  let cacheTimestamp = globalCache.__allSubjectsTimestamp ?? 0;
+  let cachedSubjects = globalCache.__allSubjectsCacheV2 ?? null;
+  let cacheTimestamp = globalCache.__allSubjectsTimestampV2 ?? 0;
 
   // Invalidate cache if it contains broken/incomplete counts (e.g. less than 40% of subjects having counts)
   const hasIncompleteCounts =
@@ -104,8 +103,8 @@ export async function GET(req: NextRequest) {
     cachedSubjects.length > 0 &&
     cachedSubjects.filter((s) => (s.examCount || 0) > 0).length < cachedSubjects.length * 0.4;
   if (hasIncompleteCounts) {
-    globalCache.__allSubjectsCache = undefined;
-    globalCache.__allSubjectsTimestamp = 0;
+    globalCache.__allSubjectsCacheV2 = undefined;
+    globalCache.__allSubjectsTimestampV2 = 0;
     cachedSubjects = null;
     cacheTimestamp = 0;
   }
@@ -121,7 +120,7 @@ export async function GET(req: NextRequest) {
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       }
     );
@@ -157,21 +156,21 @@ export async function GET(req: NextRequest) {
 
   // 2. Stale cache: return stale immediately so user is never blocked, refresh in background
   if (!forceRefresh && cachedSubjects && cachedSubjects.length > 0) {
-    if (!globalCache.__allSubjectsRefreshPromise) {
-      globalCache.__allSubjectsRefreshPromise = (async () => {
+    if (!globalCache.__allSubjectsRefreshPromiseV2) {
+      globalCache.__allSubjectsRefreshPromiseV2 = (async () => {
         try {
           const fresh = await fetch(`${origin}/api/exams/all-subjects?forceRefresh=true`, {
             headers: reqHeaders,
             cache: "no-store",
           }).then((r) => (r.ok ? r.json() : null));
           if (Array.isArray(fresh?.subjects) && fresh.subjects.length > 0) {
-            globalCache.__allSubjectsCache = fresh.subjects;
-            globalCache.__allSubjectsTimestamp = Date.now();
+            globalCache.__allSubjectsCacheV2 = fresh.subjects;
+            globalCache.__allSubjectsTimestampV2 = Date.now();
           }
         } catch {
           // background refresh failure ignored
         } finally {
-          globalCache.__allSubjectsRefreshPromise = null;
+          globalCache.__allSubjectsRefreshPromiseV2 = null;
         }
       })();
     }
@@ -186,7 +185,7 @@ export async function GET(req: NextRequest) {
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       }
     );
@@ -244,9 +243,7 @@ export async function GET(req: NextRequest) {
       if (res.status !== "fulfilled" || !res.value) continue;
       const { panel, course, subsData } = res.value;
       const subjectsList = Array.isArray(subsData?.subjects) ? subsData.subjects : [];
-      const resolvedCourseName = formatCourseDropdownName(
-        subsData?.courseName || course.name || "Nursing Course"
-      );
+      const resolvedCourseName = (subsData?.courseName || course.name || "").trim();
       const courseSlug = course.slug || toSlug(resolvedCourseName);
       const courseId = String(course.guidId || course.id || "");
 
@@ -326,8 +323,8 @@ export async function GET(req: NextRequest) {
 
     const validCount = aggregated.filter((s) => s.examCount > 0).length;
     if (validCount > 10) {
-      globalCache.__allSubjectsCache = aggregated;
-      globalCache.__allSubjectsTimestamp = now;
+      globalCache.__allSubjectsCacheV2 = aggregated;
+      globalCache.__allSubjectsTimestampV2 = now;
     }
 
     return NextResponse.json(
@@ -338,7 +335,7 @@ export async function GET(req: NextRequest) {
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       }
     );

@@ -80,8 +80,11 @@ export default function CoursesNavbarFilters({
 
     if (Array.isArray(dynamicPrograms)) {
       dynamicPrograms.forEach((p) => {
-        if (p && p !== "All Programmes") {
-          set.add(formatProgramDropdownName(p));
+        if (p && p !== "All Programmes" && !/nclex/i.test(p)) {
+          const formatted = formatProgramDropdownName(p);
+          if (formatted && !/nclex/i.test(formatted)) {
+            set.add(formatted);
+          }
         }
       });
     }
@@ -120,6 +123,7 @@ export default function CoursesNavbarFilters({
     };
 
     const filtered = list.filter((course) => {
+      if (/nclex/i.test(course)) return false;
       if (effectiveTrack === "rn") {
         return isRnCourse(course);
       }

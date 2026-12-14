@@ -280,11 +280,7 @@ export default function SubjectsCatalogView() {
         const rawList: UnifiedSubject[] = Array.isArray(data?.subjects) ? data.subjects : [];
         const list: UnifiedSubject[] = rawList.map((s) => ({
           ...s,
-          courseName: (s.courseName || "")
-            .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
-            .replace(/exemplify/gi, "Examplify")
-            .replace(/rhenis\s*/gi, "")
-            .trim(),
+          courseName: (s.courseName || "").trim(),
           name: (s.name || "").replace(/rhenis\s*/gi, "").trim(),
           programName: formatProgramDropdownName(s.programName),
         }));
@@ -301,8 +297,12 @@ export default function SubjectsCatalogView() {
           const schSet = new Set<string>();
 
           list.forEach((sub) => {
-            if (sub.programName) pSet.add(formatProgramDropdownName(sub.programName));
-            if (sub.courseName) cSet.add(sub.courseName.replace(/rhem(?:p|pl|l)?ify/gi, "Examplify").replace(/exemplify/gi, "Examplify"));
+            if (sub.programName && !/nclex/i.test(sub.programName)) {
+              pSet.add(formatProgramDropdownName(sub.programName));
+            }
+            if (sub.courseName && !/nclex/i.test(sub.courseName)) {
+              cSet.add(sub.courseName.trim());
+            }
             if (sub.year) ySet.add(sub.year);
             if (sub.season) snSet.add(sub.season);
             if (sub.school) schSet.add(sub.school);
@@ -899,6 +899,7 @@ export default function SubjectsCatalogView() {
                             : "bg-purple-600 text-white shadow-xs border border-purple-600 font-bold"
                           : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
                       }`}
+                      title={course.displayName}
                     >
                       <span>{course.displayName}</span>
                     </button>

@@ -608,11 +608,7 @@ async function fetchBackendProgramCourseCards(
 
   const result: DashboardCourse[] = await Promise.all(
     validCourses.map(async (c, i) => {
-      const title = (c.name?.trim() || `Subject ${i + 1}`)
-        .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
-        .replace(/exemplify/gi, "Examplify")
-        .replace(/rhenis\s*/gi, "")
-        .trim();
+      const title = c.name?.trim() || "";
       const courseId = String(c.id ?? c.guidId ?? "");
 
       let subCategories: DashboardSubCategory[] = [];

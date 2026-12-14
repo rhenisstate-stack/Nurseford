@@ -138,22 +138,10 @@ export function CourseSubjectsPage({
   }, [panelSlug]);
 
   const exitCourses = useMemo(() => {
-    const list = panelCourses.filter((c) => /exit/i.test(c.name || ""));
-    if (list.length > 0) return list.sort((a, b) => compareCourses(a.name, b.name));
-    if (panelSlug === "rn-nursing") {
-      return [
-        { id: "36", name: "ATI Exit Exams-RN", slug: "exit-ati-exams-rn" },
-        { id: "37", name: "HESI Exit RN Exams", slug: "exit-hesi-exams-rn" },
-      ];
-    }
-    if (panelSlug === "lpn-nursing") {
-      return [
-        { id: "23", name: "ATI Exit Exams-LPN", slug: "exit-ati-exams-lpn" },
-        { id: "24", name: "HESI Exit Exams-PN", slug: "exit-hesi-exams-lpn" },
-      ];
-    }
-    return [];
-  }, [panelCourses, panelSlug]);
+    return panelCourses
+      .filter((c) => /exit/i.test(c.name || ""))
+      .sort((a, b) => compareCourses(a.name, b.name));
+  }, [panelCourses]);
 
   const regularCourses = useMemo(() => {
     return panelCourses
@@ -252,9 +240,7 @@ export function CourseSubjectsPage({
       }
 
       if (!matchedKey) {
-        const fallbackTitle =
-          formatCourseDropdownName(rawCourseName) ||
-          (/\bati\b|predictor/i.test(card.name) ? "ATI Exit Exams" : "HESI Exit Exams");
+        const fallbackTitle = formatCourseDropdownName(rawCourseName) || rawCourseName;
         matchedKey = `extra:${fallbackTitle}`;
         if (!buckets.has(matchedKey)) {
           buckets.set(matchedKey, { key: matchedKey, title: fallbackTitle, items: [] });
@@ -388,7 +374,7 @@ export function CourseSubjectsPage({
                 if (!res.ok) return [];
                 const data = await res.json();
                 const list = Array.isArray(data?.subjects) ? data.subjects : [];
-                const cName = formatCourseDropdownName(data?.courseName || c.name);
+                const cName = (data?.courseName || c.name || "").trim();
                 const sSlug = c.slug || toSlug(cName);
                 return (list as BackendSubject[]).map((s) => ({
                   ...s,
@@ -582,10 +568,6 @@ export function CourseSubjectsPage({
       router.push("/subjects?panel=hesi-a2");
     } else if (/teas/i.test(prog)) {
       router.push("/subjects?panel=ati-teas");
-    } else if (/nclex.*rn/i.test(prog)) {
-      router.push("/dashboards/nclex-rn/vista/assessment/exams/distinct/overview");
-    } else if (/nclex.*pn/i.test(prog)) {
-      router.push("/dashboards/nclex-pn/vista/assessment/exams/distinct/overview");
     } else {
       router.push(`/subjects?program=${encodeURIComponent(prog)}`);
     }

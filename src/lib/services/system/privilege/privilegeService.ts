@@ -10,7 +10,7 @@ export async function createSystemPrivilege(
 ): Promise<{ message?: string; error?: string }> {
   try {
     const response = await fetch(
-      (process.env.SKEW_LINE_API_BASE_URL || "http://localhost:3000") +
+      (process.env.SKEW_LINE_API_BASE_URL || "https://pubnurse.com") +
       "/api/system/privilege",
       {
         method: 'POST',

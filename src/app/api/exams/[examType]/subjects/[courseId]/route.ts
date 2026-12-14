@@ -12,7 +12,6 @@ import type { DashboardSubCategory } from "@/lib/hooks/home/useExamCourses";
 import { getBackendBaseUrl } from "@/lib/api/api/api";
 import { getSiteHeaders } from "@/lib/config/siteHeaders";
 import { convertBackendKeysToCamel } from "@/lib/utils/convertors/pascalToCamelCase";
-import { formatCourseDropdownName } from "@/lib/utils/exams/formatCourseDropdownName";
 import { compareSubjects, getSubjectRank } from "@/lib/utils/exams/formatSubjectOrder";
 
 const EXAM_SEGMENTS: Record<string, string> = {
@@ -214,10 +213,10 @@ export async function GET(
           courseGuid = found.guidId;
         }
         if (found?.name) {
-          const formattedName = formatCourseDropdownName(found.name);
-          courseNameCache.set(effectiveCourseId, formattedName);
+          const resolvedName = String(found.name).trim();
+          courseNameCache.set(effectiveCourseId, resolvedName);
           if (found.guidId) {
-            courseNameCache.set(found.guidId, formattedName);
+            courseNameCache.set(found.guidId, resolvedName);
           }
         }
       }
@@ -297,7 +296,7 @@ export async function GET(
               String(c.id) === effectiveCourseId || c.guidId === effectiveCourseId
           );
           if (found?.name) {
-            courseName = formatCourseDropdownName(found.name);
+            courseName = String(found.name).trim();
             courseNameCache.set(effectiveCourseId, courseName);
           }
         }
@@ -422,7 +421,7 @@ export async function GET(
     const responseData: CourseSubjectsResponseData = {
       examType,
       courseId,
-      courseName: formatCourseDropdownName(courseName),
+      courseName: courseName.trim(),
       segment,
       subjects: finalSubjects,
     };

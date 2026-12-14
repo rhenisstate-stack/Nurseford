@@ -166,9 +166,7 @@ export default function CoursesPage() {
           const rawName = (item.name || item.title || "").trim();
           if (!rawName) continue;
 
-          const name = rawName
-            .replace(/rhem(?:p|pl|l)?ify/gi, "Examplify")
-            .replace(/exemplify/gi, "Examplify");
+          const name = rawName;
           const slug = item.slug || toSlug(name);
           const id = String(item.guidId || item.id || slug);
 
