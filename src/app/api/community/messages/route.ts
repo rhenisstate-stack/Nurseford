@@ -73,11 +73,8 @@ function normalizeCategory(raw: string, text: string): { category: CommunityCate
   return { category: "discussion", text };
 }
 
-function encodeMessageText(category: CommunityCategory, text: string): string {
-  const clean = cleanText(text, 2000);
-  if (category === "discussion") return clean;
-  const label = category.charAt(0).toUpperCase() + category.slice(1);
-  return `[${label}] ${clean}`;
+function encodeMessageText(_category: CommunityCategory, text: string): string {
+  return cleanText(text, 2000);
 }
 
 function normalizeMessage(value: unknown): CommunityMessage | null {
@@ -125,14 +122,11 @@ async function backendFetch(
     ...(await getSiteHeaders()),
   };
 
-  const castoLine = req.headers.get("x-casto-line");
-  const castoBadge = req.headers.get("x-casto-badge");
+  const { castoBadge, castoLine } = getSessionTokensFromRequest(req);
   const auth = req.headers.get("authorization");
-  const cookie = req.headers.get("cookie");
   if (castoLine) headers["x-casto-line"] = castoLine;
   if (castoBadge) headers["x-casto-badge"] = castoBadge;
   if (auth) headers["authorization"] = auth;
-  if (cookie) headers["cookie"] = cookie;
 
   const res = await fetch(url, {
     method,
@@ -166,73 +160,141 @@ function extractSpaceName(value: unknown): string {
   return pickString(obj, ["name", "title", "spaceName", "displayName"]);
 }
 
-async function resolveCommunitySpaceGuid(req: NextRequest): Promise<string | null> {
-  if (runtime.__pubnurseCommunitySpaceGuid) return runtime.__pubnurseCommunitySpaceGuid;
-  if (runtime.__pubnurseCommunitySpacePromise) return runtime.__pubnurseCommunitySpacePromise;
+type SpaceResolveResult = { guid: string | null; detail?: string };
 
-  runtime.__pubnurseCommunitySpacePromise = (async () => {
-    const list = await backendFetch(req, `${FORUM_BASE}/spaces`, { method: "GET" });
-    const spaces = firstArray(list.data, asRecord(list.data)?.data, asRecord(list.data)?.items);
+async function resolveCommunitySpaceGuid(req: NextRequest): Promise<SpaceResolveResult> {
+  if (runtime.__pubnurseCommunitySpaceGuid) return { guid: runtime.__pubnurseCommunitySpaceGuid };
 
-    for (const space of spaces) {
-      const name = extractSpaceName(space).toLowerCase();
-      if (name === SPACE_NAME.toLowerCase()) {
-        const guid = extractSpaceGuid(space);
-        if (guid) {
-          runtime.__pubnurseCommunitySpaceGuid = guid;
-          return guid;
-        }
-      }
+  const errors: string[] = [];
+  const list = await backendFetch(req, `${FORUM_BASE}/spaces`, { method: "GET" });
+  if (!list.res.ok) {
+    errors.push(`list:${list.res.status}${asRecord(list.data)?.message ? ":" + String(asRecord(list.data)?.message).slice(0, 120) : ""}`);
+  }
+  const spaces = firstArray(list.data, asRecord(list.data)?.data, asRecord(list.data)?.items);
+
+  for (const space of spaces) {
+    const name = extractSpaceName(space).toLowerCase();
+    const guid = extractSpaceGuid(space);
+    if (!guid) continue;
+    if (name === SPACE_NAME.toLowerCase() || (name.includes("pubnurse") && name.includes("community"))) {
+      runtime.__pubnurseCommunitySpaceGuid = guid;
+      return { guid };
     }
+  }
 
-    // Create the community space if it doesn't exist.
-    const created = await backendFetch(req, `${FORUM_BASE}/spaces`, {
-      method: "POST",
-      body: {
-        name: SPACE_NAME,
-        title: SPACE_NAME,
-        description: "PubNurse community questions, answers, and discussions.",
-        isPublic: true,
-        visibility: "public",
-        type: "community",
-      },
-    });
-
-    const createdGuid = extractSpaceGuid(created.data);
-    if (createdGuid) {
-      runtime.__pubnurseCommunitySpaceGuid = createdGuid;
-      return createdGuid;
-    }
-
-    // If create failed (e.g. already exists but not returned in list shape), try listing again.
-    const listAgain = await backendFetch(req, `${FORUM_BASE}/spaces`, { method: "GET" });
-    const spacesAgain = firstArray(listAgain.data, asRecord(listAgain.data)?.data, asRecord(listAgain.data)?.items);
-    for (const space of spacesAgain) {
-      const name = extractSpaceName(space).toLowerCase();
-      if (name === SPACE_NAME.toLowerCase()) {
-        const guid = extractSpaceGuid(space);
-        if (guid) {
-          runtime.__pubnurseCommunitySpaceGuid = guid;
-          return guid;
-        }
-      }
-    }
-
-    return null;
-  })().finally(() => {
-    runtime.__pubnurseCommunitySpacePromise = undefined;
+  // Create the community space if it doesn't exist.
+  const created = await backendFetch(req, `${FORUM_BASE}/spaces`, {
+    method: "POST",
+    body: {
+      name: SPACE_NAME,
+      title: SPACE_NAME,
+      description: "PubNurse community questions, answers, and discussions.",
+      isPublic: true,
+      visibility: "public",
+      type: "community",
+      slug: "pubnurse-community",
+    },
   });
 
-  return runtime.__pubnurseCommunitySpacePromise;
+  if (!created.res.ok) {
+    const msg = asRecord(created.data)?.message || asRecord(created.data)?.error;
+    errors.push(`create:${created.res.status}${msg ? ":" + String(msg).slice(0, 140) : ""}`);
+  }
+
+  const createdGuid = extractSpaceGuid(created.data);
+  if (createdGuid) {
+    runtime.__pubnurseCommunitySpaceGuid = createdGuid;
+    return { guid: createdGuid };
+  }
+
+  // If create failed (e.g. already exists/race), try listing again.
+  const listAgain = await backendFetch(req, `${FORUM_BASE}/spaces`, { method: "GET" });
+  if (!listAgain.res.ok) {
+    errors.push(`listAgain:${listAgain.res.status}`);
+  }
+  const spacesAgain = firstArray(listAgain.data, asRecord(listAgain.data)?.data, asRecord(listAgain.data)?.items);
+  for (const space of spacesAgain) {
+    const name = extractSpaceName(space).toLowerCase();
+    const guid = extractSpaceGuid(space);
+    if (!guid) continue;
+    if (name === SPACE_NAME.toLowerCase() || (name.includes("pubnurse") && name.includes("community"))) {
+      runtime.__pubnurseCommunitySpaceGuid = guid;
+      return { guid };
+    }
+  }
+
+  return { guid: null, detail: errors.join(" | ") || "space-not-found" };
+}
+
+function getCookieValue(cookieHeader: string, name: string): string | null {
+  const parts = cookieHeader.split(";").map((c) => c.trim());
+  const match = parts.find((row) => row.startsWith(name + "="));
+  if (!match) return null;
+  const raw = match.slice(name.length + 1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function getSessionTokensFromRequest(req: NextRequest): { castoBadge: string | null; castoLine: string | null } {
+  const headerBadge = req.headers.get("x-casto-badge");
+  const headerLine = req.headers.get("x-casto-line");
+  if (headerBadge && headerLine) return { castoBadge: headerBadge, castoLine: headerLine };
+
+  const cookieHeader = req.headers.get("cookie") || "";
+  const castoBadge = headerBadge || getCookieValue(cookieHeader, "skew_blanc_session_badge");
+  const sessionsRaw = getCookieValue(cookieHeader, "skew_blanc_session_line");
+
+  let castoLine = headerLine;
+  if (!castoLine && sessionsRaw) {
+    try {
+      let sessions: Record<string, string>;
+      try {
+        sessions = JSON.parse(sessionsRaw);
+      } catch {
+        sessions = JSON.parse(decodeURIComponent(sessionsRaw));
+      }
+      if (castoBadge && sessions[castoBadge]) castoLine = String(sessions[castoBadge]);
+      else {
+        const vals = Object.values(sessions);
+        castoLine = vals[0] ? String(vals[0]) : null;
+      }
+    } catch {
+      castoLine = sessionsRaw;
+    }
+  }
+
+  return { castoBadge: castoBadge || null, castoLine: castoLine || null };
+}
+
+function isAuthenticatedRequest(req: NextRequest): boolean {
+  const { castoBadge, castoLine } = getSessionTokensFromRequest(req);
+  if (castoBadge && castoLine) return true;
+  const auth = req.headers.get("authorization");
+  if (auth && auth.trim()) return true;
+  return false;
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const spaceGuid = await resolveCommunitySpaceGuid(req);
+    if (!isAuthenticatedRequest(req)) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required." },
+        { status: 401, headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
+    const resolved = await resolveCommunitySpaceGuid(req);
+    const spaceGuid = resolved.guid;
     if (!spaceGuid) {
       return NextResponse.json(
-        { success: false, error: "Community space is not available yet." },
-        { status: 503 }
+        {
+          success: false,
+          error: "Community space is not available yet.",
+          detail: resolved.detail,
+        },
+        { status: 503, headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
       );
     }
 
@@ -265,6 +327,12 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isAuthenticatedRequest(req)) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required." },
+        { status: 401, headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
     const body = (await req.json().catch(() => null)) as {
       author?: unknown;
       text?: unknown;
@@ -284,11 +352,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Write a message before sending." }, { status: 400 });
     }
 
-    const spaceGuid = await resolveCommunitySpaceGuid(req);
+    const resolved = await resolveCommunitySpaceGuid(req);
+    const spaceGuid = resolved.guid;
     if (!spaceGuid) {
       return NextResponse.json(
-        { success: false, error: "Community space is not available yet." },
-        { status: 503 }
+        {
+          success: false,
+          error: "Community space is not available yet.",
+          detail: resolved.detail,
+        },
+        { status: 503, headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
       );
     }
 
@@ -302,8 +375,6 @@ export async function POST(req: NextRequest) {
         content: message,
         text: message,
         body: message,
-        category,
-        type: category,
         authorName: author,
         displayName: author,
         clientId: cleanText(body?.clientId, 80),
