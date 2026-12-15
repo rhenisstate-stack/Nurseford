@@ -226,6 +226,25 @@ async function resolveCommunitySpaceGuid(req: NextRequest): Promise<SpaceResolve
   return { guid: null, detail: errors.join(" | ") || "space-not-found" };
 }
 
+function extractBackendMessage(data: unknown): string {
+  const rec = asRecord(data);
+  if (!rec) return "";
+  const msg = rec.error || rec.message || rec.detail || rec.title;
+  return typeof msg === "string" ? msg : "";
+}
+
+function isJoinRequiredMessage(message: string): boolean {
+  const m = message.toLowerCase();
+  return m.includes("join") && m.includes("space");
+}
+
+async function ensureJoined(req: NextRequest, spaceGuid: string) {
+  return backendFetch(req, `${FORUM_BASE}/spaces/${encodeURIComponent(spaceGuid)}/join`, {
+    method: "POST",
+    body: {},
+  });
+}
+
 function getCookieValue(cookieHeader: string, name: string): string | null {
   const parts = cookieHeader.split(";").map((c) => c.trim());
   const match = parts.find((row) => row.startsWith(name + "="));
@@ -298,12 +317,27 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { res, data } = await backendFetch(req, `${FORUM_BASE}/spaces/${encodeURIComponent(spaceGuid)}/messages`, {
+    let { res, data } = await backendFetch(req, `${FORUM_BASE}/spaces/${encodeURIComponent(spaceGuid)}/messages`, {
       method: "GET",
     });
 
     if (!res.ok) {
-      const msg = asRecord(data)?.error || asRecord(data)?.message || "Failed to load community messages.";
+      const backendMsg = extractBackendMessage(data);
+      if (isJoinRequiredMessage(backendMsg)) {
+        const join = await ensureJoined(req, spaceGuid);
+        if (join.res.ok) {
+          ({ res, data } = await backendFetch(req, `${FORUM_BASE}/spaces/${encodeURIComponent(spaceGuid)}/messages`, {
+            method: "GET",
+          }));
+        } else {
+          const joinMsg = extractBackendMessage(join.data) || backendMsg;
+          return NextResponse.json({ success: false, error: String(joinMsg) }, { status: join.res.status || res.status });
+        }
+      }
+    }
+
+    if (!res.ok) {
+      const msg = extractBackendMessage(data) || "Failed to load community messages.";
       return NextResponse.json({ success: false, error: String(msg) }, { status: res.status });
     }
 
@@ -367,22 +401,40 @@ export async function POST(req: NextRequest) {
 
     const message = encodeMessageText(category, text);
 
-    const { res, data } = await backendFetch(req, `${FORUM_BASE}/spaces/${encodeURIComponent(spaceGuid)}/messages`, {
+    const postBody = {
+      // send common field names; backend can ignore unknown ones
+      message,
+      content: message,
+      text: message,
+      body: message,
+      authorName: author,
+      displayName: author,
+      clientId: cleanText(body?.clientId, 80),
+    };
+
+    let { res, data } = await backendFetch(req, `${FORUM_BASE}/spaces/${encodeURIComponent(spaceGuid)}/messages`, {
       method: "POST",
-      body: {
-        // send common field names; backend can ignore unknown ones
-        message,
-        content: message,
-        text: message,
-        body: message,
-        authorName: author,
-        displayName: author,
-        clientId: cleanText(body?.clientId, 80),
-      },
+      body: postBody,
     });
 
     if (!res.ok) {
-      const msg = asRecord(data)?.error || asRecord(data)?.message || "Failed to send message.";
+      const backendMsg = extractBackendMessage(data);
+      if (isJoinRequiredMessage(backendMsg)) {
+        const join = await ensureJoined(req, spaceGuid);
+        if (join.res.ok) {
+          ({ res, data } = await backendFetch(req, `${FORUM_BASE}/spaces/${encodeURIComponent(spaceGuid)}/messages`, {
+            method: "POST",
+            body: postBody,
+          }));
+        } else {
+          const joinMsg = extractBackendMessage(join.data) || backendMsg;
+          return NextResponse.json({ success: false, error: String(joinMsg) }, { status: res.status });
+        }
+      }
+    }
+
+    if (!res.ok) {
+      const msg = extractBackendMessage(data) || "Failed to send message.";
       return NextResponse.json({ success: false, error: String(msg) }, { status: res.status });
     }
 

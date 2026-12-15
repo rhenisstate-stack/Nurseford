@@ -66,6 +66,11 @@ const subjectExamsHierarchyClientCache = new Map<string, SubjectExamsHierarchyCa
 let allSubjectsCourseLookupPromise: Promise<Map<string, string>> | null = null;
 let allSubjectsCourseLookupCache: Map<string, string> | null = null;
 
+const isBackendGuid = (value: string): boolean =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    String(value || "").trim()
+  );
+
 function fetchAllSubjectsCourseLookup(): Promise<Map<string, string>> {
   if (allSubjectsCourseLookupCache) {
     return Promise.resolve(allSubjectsCourseLookupCache);
@@ -1006,7 +1011,10 @@ export function SubjectExamsHierarchyPage({
       const cn = (e as ExamWithParentNames).courseName || getCourseTitleForSubId(subKey);
       if (cn && !/nclex/i.test(cn) && !seen.has(cn.toLowerCase())) {
         const s = toSlug(cn);
-        list.push({ title: cn, slug: s, id: s });
+        // Prefer the stable backend course ID. A slug is only a display/navigation
+        // fallback and must never be compared with exam.courseGuidId.
+        const backendCourseId = String((e as any).courseGuidId || (e as any).courseId || "").trim();
+        list.push({ title: cn, slug: s, id: backendCourseId || s });
         seen.add(cn.toLowerCase());
         seen.add(s.toLowerCase());
       }
@@ -1053,8 +1061,8 @@ export function SubjectExamsHierarchyPage({
       return selectedCourseFilter;
     }
     if (isMerged || isCombined) return "all";
-    return courseName || "all";
-  }, [selectedCourseFilter, isMerged, isCombined, courseName]);
+    return courseId || courseName || "all";
+  }, [selectedCourseFilter, isMerged, isCombined, courseId, courseName]);
 
   const selectedCourseOption = useMemo(() => {
     if (!selectedCourseFilter || selectedCourseFilter === "all" || selectedCourseFilter === "All Courses") return null;
@@ -1148,16 +1156,20 @@ export function SubjectExamsHierarchyPage({
     );
     const selectedCourseName = found?.title || selectedTitle;
 
+    // Keep the stable backend course ID in state/URL whenever the data provides one.
+    // Names are display-only because the backend can rename courses at any time.
+    const stableSelection = found?.id && isBackendGuid(found.id) ? String(found.id) : selectedCourseName;
+
     // 2. If on a merged or combined subject (exams from all courses are loaded in memory),
     // filter in-place immediately without navigating away!
     if (isMerged || isCombined) {
-      applyCourse(selectedCourseName);
+      applyCourse(stableSelection);
       return;
     }
 
     // 3. If on a single course and selecting current course:
     if (found?.id && String(found.id) === String(courseId)) {
-      applyCourse(selectedCourseName);
+      applyCourse(stableSelection);
       return;
     }
     if (courseName && courseName.toLowerCase() === selectedCourseName.toLowerCase()) {
@@ -1265,7 +1277,7 @@ export function SubjectExamsHierarchyPage({
     }
 
     // If matching subject doesn't exist under that course, filter in-place so user is never redirected away
-    applyCourse(selectedTitle);
+    applyCourse(stableSelection);
   };
   handleCourseChangeRef.current = handleCourseChange;
 
@@ -1561,14 +1573,16 @@ export function SubjectExamsHierarchyPage({
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-+|-+$/g, "");
         const examClassification = getExamCourseClassification(examTitle, examCourseName);
-        const isSelectedOpaqueId = !selectedCourseOption && /^[0-9a-f-]{20,}$/i.test(selectedRaw);
+        const isSelectedOpaqueId = !selectedCourseOption && isBackendGuid(selectedRaw);
 
-        // 1) Exact course ID match when both sides have IDs
-        if (selectedId && examCourseId) {
-          if (examCourseId !== selectedId) return false;
-        } else if (examCourseId && selectedRaw && examCourseId === selectedRaw) {
-          // exact raw id match
-        } else if (examCourseId && isSelectedOpaqueId && selectedRaw && examCourseId !== selectedRaw) {
+        // 1) Exact course ID match ONLY when both sides are real backend GUIDs.
+        // A slug like "ati-exams-rn" is NOT a course ID; treating it as one caused
+        // every exam to be filtered out on merged subject pages (GUID !== slug).
+        if (isBackendGuid(selectedId) && isBackendGuid(examCourseId)) {
+          if (examCourseId.toLowerCase() !== selectedId.toLowerCase()) return false;
+        } else if (isBackendGuid(examCourseId) && isBackendGuid(selectedRaw) && examCourseId.toLowerCase() === selectedRaw.toLowerCase()) {
+          // exact raw GUID match
+        } else if (isBackendGuid(examCourseId) && isSelectedOpaqueId && examCourseId.toLowerCase() !== selectedRaw.toLowerCase()) {
           return false;
         } else if (isSelectedOpaqueId && !examCourseId) {
           // Unresolved course ID with no exam course ID to compare against: keep (avoid false empty state)
