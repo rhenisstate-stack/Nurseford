@@ -7,6 +7,7 @@ import { LeftSidebarProvider } from '@/lib/contexts/panel/layout/includes/sideba
 import { RightSidebarProvider } from '@/lib/contexts/panel/layout/includes/sidebar/RightSidebarContext';
 import { ThemeProvider } from '@/lib/contexts/panel/layout/theme/PanelThemeContext';
 import { CoursesFilterProvider } from '@/lib/contexts/courses/CoursesFilterContext';
+import InstallAppBanner from '@/components/common/pwa/InstallAppBanner';
 import { APP_NAME, SEO } from '@/lib/config/config';
 
 // Self-hosted Outfit so builds never depend on Google Fonts at build time.
@@ -32,6 +33,7 @@ export const metadata: Metadata = {
   },
   description: `${APP_NAME} is a premier online platform for nursing exam preparation: RN Nursing, LPN Nursing, and RN/LPN Exit Exam Q-Banks.`,
   applicationName: APP_NAME,
+  manifest: '/manifest.webmanifest',
   robots: { index: true, follow: true },
   openGraph: {
     siteName: APP_NAME,
@@ -139,6 +141,7 @@ export default function RootLayout({
               <Suspense fallback={null}>
                 <CoursesFilterProvider>
                   {children}
+                  <InstallAppBanner />
                 </CoursesFilterProvider>
               </Suspense>
             </RightSidebarProvider>
