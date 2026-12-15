@@ -23,6 +23,7 @@ export default function InstallAppBanner() {
   const [visible, setVisible] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -75,19 +76,22 @@ export default function InstallAppBanner() {
 
   const install = async () => {
     if (!deferredPrompt) {
-      window.alert(
-        "To pin PubNurse to your desktop, use your browser menu: Install App / Create shortcut."
-      );
+      setShowHelp((v) => !v);
       return;
+    }
+
+    // Hide the banner as soon as install is clicked so it doesn't persist.
+    setVisible(false);
+    try {
+      window.localStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      // ignore
     }
 
     setInstalling(true);
     try {
       await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        setVisible(false);
-      }
+      await deferredPrompt.userChoice;
       setDeferredPrompt(null);
     } finally {
       setInstalling(false);
@@ -96,37 +100,58 @@ export default function InstallAppBanner() {
 
   if (!visible || installed) return null;
 
+  const canInstall = !!deferredPrompt;
+
   return (
-    <div className="fixed bottom-4 left-1/2 z-[120] w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2">
-      <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/95 px-3 py-2 shadow-xl shadow-emerald-900/10 backdrop-blur dark:border-emerald-800 dark:bg-emerald-950/90">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
-          <MonitorDown className="h-4 w-4" />
+    <div className="fixed bottom-4 left-1/2 z-[120] w-[calc(100%-2rem)] max-w-[620px] -translate-x-1/2">
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/95 px-3 py-2 shadow-xl shadow-emerald-900/10 backdrop-blur dark:border-emerald-800 dark:bg-emerald-950/90">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <MonitorDown className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold leading-tight text-slate-900 dark:text-white">
+              Install PubNurse
+            </p>
+            <p className="truncate text-[11px] leading-tight text-emerald-800/80 dark:text-emerald-100/80">
+              {canInstall
+                ? "Pin to your desktop for faster access."
+                : "Install is available when browser install is ready."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={install}
+            disabled={installing}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {installing ? "Installing..." : canInstall ? "Install" : "How to install"}
+          </button>
+          <button
+            type="button"
+            onClick={dismiss}
+            className="shrink-0 rounded-lg p-1.5 text-emerald-700/70 transition hover:bg-emerald-100 hover:text-emerald-900 dark:text-emerald-200/70 dark:hover:bg-emerald-900 dark:hover:text-emerald-100"
+            aria-label="Dismiss install banner"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold leading-tight text-slate-900 dark:text-white">
-            Install PubNurse
-          </p>
-          <p className="truncate text-[11px] leading-tight text-emerald-800/80 dark:text-emerald-100/80">
-            Pin to your desktop for faster access.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={install}
-          disabled={installing}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Download className="h-3.5 w-3.5" />
-          {installing ? "Installing..." : "Install"}
-        </button>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="shrink-0 rounded-lg p-1.5 text-emerald-700/70 transition hover:bg-emerald-100 hover:text-emerald-900 dark:text-emerald-200/70 dark:hover:bg-emerald-900 dark:hover:text-emerald-100"
-          aria-label="Dismiss install banner"
-        >
-          <X className="h-4 w-4" />
-        </button>
+
+        {showHelp && !canInstall && (
+          <div className="mt-2 rounded-lg border border-emerald-200 bg-white/80 px-2.5 py-2 text-[11px] leading-relaxed text-slate-700 dark:border-emerald-800 dark:bg-slate-900/60 dark:text-slate-200">
+            <p className="font-semibold text-slate-900 dark:text-white">Desktop install (browser-controlled)</p>
+            <p className="mt-1">
+              A website can’t create a desktop shortcut file by itself. Use your browser’s install option:
+            </p>
+            <p className="mt-1">
+              <span className="font-medium">Chrome/Edge:</span> menu (⋮) → <span className="font-medium">Install PubNurse</span> / <span className="font-medium">Apps → Install this site as an app</span>.
+            </p>
+            <p className="mt-1">
+              For the native Install button to work here, open PubNurse on <span className="font-medium">HTTPS</span> (or localhost) in a supported browser. The installed app uses the PubNurse logo icon.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
