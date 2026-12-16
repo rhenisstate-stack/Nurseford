@@ -3,7 +3,6 @@ import Footer from '@/app/(web)/includes/footer';
 import type { Metadata } from 'next';
 import ScrollToTopButton from '@/components/common/ScrollToTopButton';
 import Whastapp from '@/app/(web)/includes/partials/Whastapp';
-import Tawkto from '@/app/(web)/includes/partials/Tawkto';
 import PubNurseAI from '@/components/ai/PubNurseAI';
 import { APP_DESCRIPTION, APP_NAME, SEO } from '@/lib/config/config';
 import '@/styles/web/theme.css';
@@ -60,7 +59,6 @@ export default function WebLayout({ children }: { children: React.ReactNode }) {
       <Footer />
       <ScrollToTopButton />
       <Whastapp />
-      <Tawkto />
       <PubNurseAI />
     </div>
   );

@@ -346,6 +346,17 @@ export default function Navbar() {
 
           <div className="h-5 w-px bg-slate-200 dark:bg-white/10 shrink-0" />
 
+          {isHomePage && (
+            <a
+              href="https://nurse-ford1.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold border border-teal-500/40 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-500/10 transition-colors shrink-0 whitespace-nowrap"
+            >
+              Nurseford
+            </a>
+          )}
+
           <div className="shrink-0">
             <ThemeModeToggle />
           </div>
@@ -474,6 +485,17 @@ export default function Navbar() {
           </div>
 
           <div className="flex flex-col gap-2.5 pt-4 border-t border-border mt-3">
+            {isHomePage && (
+              <a
+                href="https://nurse-ford1.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-center px-5 py-2.5 rounded-lg text-sm font-semibold border border-teal-500/40 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-500/10 text-center transition-all duration-200 active:scale-[0.98]"
+              >
+                Nurseford
+              </a>
+            )}
             {!isHomePage && (
               <NavbarSubscriptionTag
                 signedIn={signedIn}

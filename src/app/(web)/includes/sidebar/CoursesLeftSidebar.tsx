@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import DashboardQuickLinks from "@/components/common/dashboards/DashboardQuickLinks";
 import {
   LayoutDashboard,
   Home,
@@ -21,6 +22,13 @@ import { useLeftSidebar } from "@/lib/contexts/panel/layout/includes/sidebar/Lef
 import { APP_TITLE } from "@/lib/config/config";
 import SidebarUserProfile from "@/components/common/user/SidebarUserProfile";
 import PerformanceIndexGauge from "@/components/common/dashboards/PerformanceIndexGauge";
+
+const DASHBOARD_BTNS = [
+  { label: "RN Nursing", href: "/dashboards/rn-nursing" },
+  { label: "PN Nursing", href: "/dashboards/lpn-nursing" },
+  { label: "RN Exit", href: "/dashboards/rn-exit" },
+  { label: "PN Exit", href: "/dashboards/lpn-exit" },
+];
 
 export default function CoursesLeftSidebar() {
   const { isOpened, close, isMobile = false } = useLeftSidebar();
@@ -44,6 +52,13 @@ export default function CoursesLeftSidebar() {
     }
   };
 
+  const navItem =
+    "group flex items-center py-1.5 px-2 rounded-lg transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer";
+  const iconWrap = (cls: string) =>
+    `flex items-center justify-center w-6 h-6 rounded-md ${cls} group-hover:scale-105 transition-transform shrink-0`;
+  const labelCls =
+    "ml-2.5 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors text-[11px] sm:text-xs";
+
   return (
     <>
       {/* Mobile Backdrop Overlay */}
@@ -62,11 +77,11 @@ export default function CoursesLeftSidebar() {
           ${isOpened ? "translate-x-0" : "-translate-x-full pointer-events-none"}`}
       >
         {/* Header inside sidebar */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800/80">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800/80">
           <Link
             href="/"
             onClick={isMobile ? close : undefined}
-            className="text-base font-bold text-navy dark:text-white hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
+            className="text-sm font-bold text-navy dark:text-white hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
           >
             {APP_TITLE}
           </Link>
@@ -80,15 +95,14 @@ export default function CoursesLeftSidebar() {
         </div>
 
         {/* Scrollable Nav Items */}
-        <nav className="flex-1 overflow-y-auto space-y-1 p-2.5 pb-4 left-sidebar-scroll">
-          {/* Return Home */}
-                    {/* Return to Dashboard */}
+        <nav className="flex-1 overflow-y-auto space-y-0.5 p-2 pb-3 left-sidebar-scroll">
+          {/* Return to Dashboard */}
           <Link href={isLpn ? "/subjects?track=lpn" : "/subjects?track=rn"} onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-100 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 group-hover:scale-105 transition-transform shrink-0">
-                <LayoutDashboard className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-teal-500/10 text-teal-600 dark:text-teal-400")}>
+                <LayoutDashboard className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-bold tracking-tight text-teal-700 dark:text-teal-300 ${isMobile ? "text-xs" : "text-sm"}`}>
+              <span className="ml-2.5 font-bold tracking-tight text-teal-700 dark:text-teal-300 text-[11px] sm:text-xs">
                 Dashboard
               </span>
             </div>
@@ -96,148 +110,126 @@ export default function CoursesLeftSidebar() {
 
           {/* Return Home */}
           <Link href="/" onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-100 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-slate-500/10 text-slate-700 dark:text-slate-300 group-hover:scale-105 transition-transform shrink-0">
-                <Home className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-slate-500/10 text-slate-700 dark:text-slate-300")}>
+                <Home className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-medium tracking-tight text-slate-600 dark:text-slate-400 ${isMobile ? "text-xs" : "text-sm"}`}>
+              <span className="ml-2.5 font-medium tracking-tight text-slate-600 dark:text-slate-400 text-[11px] sm:text-xs">
                 Return Home
               </span>
             </div>
           </Link>
+
+          <DashboardQuickLinks onNavigate={handleItemClick} />
 
           {/* Quick Practice Hero Button */}
           <div className="py-1">
             <Link
               href="/pages/sample-questions"
               onClick={handleItemClick}
-              className="group relative flex items-center justify-between gap-2 w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 via-teal-700 to-sky-700 hover:from-teal-500 hover:to-sky-600 text-white shadow-xs hover:shadow-md transition-all duration-200 active:scale-[0.98]"
+              className="group relative flex items-center justify-between gap-2 w-full px-2.5 py-2 rounded-lg bg-gradient-to-r from-teal-600 via-teal-700 to-sky-700 hover:from-teal-500 hover:to-sky-600 text-white shadow-xs hover:shadow-md transition-all duration-200 active:scale-[0.98]"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/20 text-white shrink-0 group-hover:scale-105 transition-transform">
-                  <Zap className="w-4 h-4 fill-amber-300 text-amber-300" />
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex items-center justify-center w-6 h-6 rounded-md bg-white/20 text-white shrink-0 group-hover:scale-105 transition-transform">
+                  <Zap className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
                 </span>
                 <div className="text-left min-w-0">
-                  <div className="text-xs font-bold leading-tight truncate">Quick Practice</div>
-                  <div className="text-[10px] text-teal-100/90 leading-tight truncate">Daily Practice Drill</div>
+                  <div className="text-[11px] font-bold leading-tight truncate">Quick Practice</div>
+                  <div className="text-[9px] text-teal-100/90 leading-tight truncate">Daily Practice Drill</div>
                 </div>
               </div>
-              <ArrowRight className="w-3.5 h-3.5 text-white/80 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              <ArrowRight className="w-3 h-3 text-white/80 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </Link>
           </div>
 
-          <div className="my-2 border-t border-slate-100 dark:border-slate-800" />
+          <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
 
           {/* MY ACCOUNT DATA MANAGEMENT */}
-          <div className="px-2.5 py-1">
-            <span className="text-[10px] font-bold tracking-widest uppercase text-slate-400 select-none">
+          <div className="px-2 py-0.5">
+            <span className="text-[9px] font-bold tracking-widest uppercase text-slate-400 select-none">
               My Account Data Management
             </span>
           </div>
 
-          {/* 1. Daily Analytics & Clinical Progress */}
           <Link href={`${vistaPath}/stats/progress`} onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform shrink-0">
-                <TrendingUp className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-emerald-500/10 text-emerald-600 dark:text-emerald-400")}>
+                <TrendingUp className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                My Progress
-              </span>
+              <span className={labelCls}>My Progress</span>
             </div>
           </Link>
 
-          {/* 2. Exam Diagnostic Reports & Scorecards */}
           <Link href={`${vistaPath}/stats/reports`} onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 group-hover:scale-105 transition-transform shrink-0">
-                <FileCheck2 className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-indigo-500/10 text-indigo-600 dark:text-indigo-400")}>
+                <FileCheck2 className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                My Reports
-              </span>
+              <span className={labelCls}>My Reports</span>
             </div>
           </Link>
 
-          {/* 3. Browse & Unlock Subscription Plans */}
           <Link href={`${vistaPath}/subscriptions/items`} onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform shrink-0">
-                <Crown className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-amber-500/10 text-amber-600 dark:text-amber-400")}>
+                <Crown className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                Subscription Packages
-              </span>
+              <span className={labelCls}>Subscription Packages</span>
             </div>
           </Link>
 
-          {/* 4. Active Subscriptions & Invoices */}
           <Link href={`${vistaPath}/subscriptions/packages`} onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 group-hover:scale-105 transition-transform shrink-0">
-                <BadgeCheck className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-teal-500/10 text-teal-600 dark:text-teal-400")}>
+                <BadgeCheck className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                My Subscriptions
-              </span>
+              <span className={labelCls}>My Subscriptions</span>
             </div>
           </Link>
 
-          {/* 5. PubNurse Community */}
           <Link href="/community" onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform shrink-0">
-                <MessagesSquare className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-emerald-500/10 text-emerald-600 dark:text-emerald-400")}>
+                <MessagesSquare className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                PubNurse Community
-              </span>
+              <span className={labelCls}>PubNurse Community</span>
             </div>
           </Link>
 
-          {/* 6. User Account Credentials & Profile */}
           <Link
             href={isLpn ? "/dashboards/lpn-nursing/auth/account/edit" : "/dashboards/rn-nursing/auth/account/edit"}
             onClick={handleItemClick}
           >
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 group-hover:scale-105 transition-transform shrink-0">
-                <UserCog className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-sky-500/10 text-sky-600 dark:text-sky-400")}>
+                <UserCog className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                Account Settings
-              </span>
+              <span className={labelCls}>Account Settings</span>
             </div>
           </Link>
 
-          {/* 7. Contact Support */}
           <Link href="/pages/contact-us" onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400 group-hover:scale-105 transition-transform shrink-0">
-                <Headphones className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-violet-500/10 text-violet-600 dark:text-violet-400")}>
+                <Headphones className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                Contact Us
-              </span>
+              <span className={labelCls}>Contact Us</span>
             </div>
           </Link>
 
-          {/* 8. Need Help / Assistance */}
           <Link href="/pages/contact-us" onClick={handleItemClick}>
-            <div className="group flex items-center py-2 px-2.5 rounded-xl transition hover:bg-slate-100/90 dark:hover:bg-slate-800/70 select-none cursor-pointer">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 group-hover:scale-105 transition-transform shrink-0">
-                <MessageCircleQuestion className="w-4 h-4" />
+            <div className={navItem}>
+              <span className={iconWrap("bg-rose-500/10 text-rose-600 dark:text-rose-400")}>
+                <MessageCircleQuestion className="w-3.5 h-3.5" />
               </span>
-              <span className={`ml-3 font-semibold tracking-tight text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors ${isMobile ? "text-xs" : "text-sm"}`}>
-                Need Help / Assistance
-              </span>
+              <span className={labelCls}>Need Help / Assistance</span>
             </div>
           </Link>
 
-          <div className="my-2.5 border-t border-slate-100 dark:border-slate-800" />
+          <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
 
-          {/* Syringe Performance Index Gauge at the bottom (borderless / unboxed) */}
-          <div className="my-2 px-1">
+          {/* Syringe Performance Index Gauge at the bottom */}
+          <div className="my-1 px-1">
             <PerformanceIndexGauge
               bare
               scope="all"

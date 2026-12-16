@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import HomePage from "@/app/(web)/pages/home/home";
+import Tawkto from "@/app/(web)/includes/partials/Tawkto";
 import JsonLd, {
   buildFaqPageSchema,
   buildOrganizationSchema,
@@ -28,6 +29,7 @@ export default function HomePageRoot() {
         ]}
       />
       <HomePage />
+      <Tawkto />
     </>
   );
 }

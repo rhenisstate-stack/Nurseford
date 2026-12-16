@@ -62,6 +62,8 @@ export default function SubscriptionItem({
     });
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [agreedByItem, setAgreedByItem] = useState<Record<string, boolean>>({});
+    const [warningByItem, setWarningByItem] = useState<Record<string, boolean>>({});
 
     const sortedItems = useMemo(() =>
         [...filteredSubscriptionItems].sort(
@@ -70,8 +72,16 @@ export default function SubscriptionItem({
         [filteredSubscriptionItems]
     );
 
+    const getItemKey = (item: (typeof sortedItems)[number]) => String(item.guidId ?? item.id);
+
     // ── Checkout / Subscription action: uses active selected track dashboard ──
     const handleSubscribe = async (item: (typeof sortedItems)[number]) => {
+        const key = getItemKey(item);
+        if (!agreedByItem[key]) {
+            setWarningByItem((prev) => ({ ...prev, [key]: true }));
+            return;
+        }
+
         if (onSubscribe) {
             onSubscribe(item);
             return;
@@ -269,18 +279,12 @@ export default function SubscriptionItem({
                                 </div>
                             )}
 
-                            {/* Card Body: dark visible navy card styling */}
-                            <div
-                                className="flex flex-1 flex-col overflow-hidden rounded-2xl border-2 border-slate-700/80 hover:border-cyan-400/50 bg-[#0B192C] shadow-xl hover:shadow-2xl transition-all duration-300"
-                                style={{ background: bodyGradient || "#0B192C" }}
-                            >
+                            {/* Card Body */}
+                            <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-black shadow-lg hover:shadow-xl transition-all duration-300">
                                 {/* Title Bar */}
-                                <div
-                                    className="flex items-center justify-between px-6 py-4"
-                                    style={{ background: titleBg, color: titleColor }}
-                                >
+                                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white text-black">
                                     <h3
-                                        className="font-serif text-xl sm:text-2xl font-bold uppercase tracking-wider pr-4"
+                                        className="font-serif text-xl sm:text-2xl font-bold uppercase tracking-wider pr-4 text-black"
                                         style={{ fontSize: style?.titleFontSize }}
                                     >
                                         {item.name}
@@ -292,11 +296,11 @@ export default function SubscriptionItem({
                                     {/* Price and Duration */}
                                     {priceLabel && (
                                         <div className="flex items-baseline">
-                                            <span className="text-4xl sm:text-5xl font-extrabold text-white tracking-tight">
+                                            <span className="text-4xl sm:text-5xl font-extrabold text-black tracking-tight">
                                                 {priceLabel}
                                             </span>
                                             {durationLabel && (
-                                                <span className="text-base sm:text-lg font-semibold text-white/80 ml-1.5">
+                                                <span className="text-base sm:text-lg font-semibold text-slate-700 ml-1.5">
                                                     {durationLabel}
                                                 </span>
                                             )}
@@ -305,7 +309,7 @@ export default function SubscriptionItem({
 
                                     {/* Discount / Comparison: purely dynamic if planPrice is in item */}
                                     {item.planPrice && item.planPrice > (item.amount ?? 0) && (
-                                        <div className="flex items-center gap-1.5 text-xs font-bold text-rose-400">
+                                        <div className="flex items-center gap-1.5 text-xs font-bold text-black">
                                             <span>Was {formatAmount(item.planPrice, item.currency)}</span>
                                             <span>➡️</span>
                                             <span>Now {priceLabel}</span>
@@ -315,7 +319,7 @@ export default function SubscriptionItem({
                                     {/* Description */}
                                     {item.description && (
                                         <p
-                                            className="text-sm leading-relaxed text-slate-200"
+                                            className="text-sm leading-relaxed text-slate-800"
                                             style={{ color: style?.descriptionColor, fontSize: style?.descriptionFontSize }}
                                         >
                                             {item.description}
@@ -324,38 +328,63 @@ export default function SubscriptionItem({
 
                                     {/* Duration / Plan info if available */}
                                     {item.duration && (
-                                        <p className="text-xs font-medium text-slate-400">
+                                        <p className="text-xs font-medium text-slate-600">
                                             Access length: {item.duration}
                                         </p>
                                     )}
 
                                     {item.plan && (
-                                        <p className="text-xs font-medium text-slate-400">
+                                        <p className="text-xs font-medium text-slate-600">
                                             Plan: {item.plan}
                                         </p>
                                     )}
 
-                                    {/* Features Box: visible translucent styling */}
+                                    {/* Features Box */}
                                     {item.features && (
                                         <div
-                                            className="mt-1 max-h-88 overflow-y-auto rounded-xl border border-white/10 bg-slate-800/60 p-4 pr-3 text-sm text-slate-200 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400 [&_*]:!bg-transparent [&_*]:!text-slate-200 [&_ul]:!space-y-2 [&_ul]:!p-0 [&_ul]:!m-0 [&_li]:!leading-relaxed"
+                                            className="mt-1 max-h-88 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 pr-3 text-sm text-black [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&_*]:!bg-transparent [&_*]:!text-inherit [&_ul]:!space-y-2 [&_ul]:!p-0 [&_ul]:!m-0 [&_li]:!leading-relaxed"
                                             style={{ fontSize: style?.bodyFontSize }}
                                             dangerouslySetInnerHTML={{ __html: item.features }}
                                         />
                                     )}
                                 </div>
 
-                                {/* Subscribe Button */}
-                                <div className="px-6 pb-6 pt-1">
+                                {/* Refund agreement + Subscribe */}
+                                <div className="px-6 pb-6 pt-1 space-y-3">
+                                    {warningByItem[getItemKey(item)] && !agreedByItem[getItemKey(item)] && (
+                                        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                                            Please check the box to proceed.
+                                        </div>
+                                    )}
+
+                                    <label className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-800 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={!!agreedByItem[getItemKey(item)]}
+                                            onChange={(e) => {
+                                                const checked = e.target.checked;
+                                                const key = getItemKey(item);
+                                                setAgreedByItem((prev) => ({ ...prev, [key]: checked }));
+                                                if (checked) {
+                                                    setWarningByItem((prev) => ({ ...prev, [key]: false }));
+                                                }
+                                            }}
+                                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-400 text-emerald-600 accent-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                        />
+                                        <span>
+                                            By proceeding to make payment, I agree to the refund policy and understand that all purchases are non-refundable.
+                                        </span>
+                                    </label>
+
                                     <button
                                         type="button"
                                         onClick={() => handleSubscribe(item)}
-                                        className="w-full rounded-xl py-3 px-4 text-sm sm:text-base font-bold shadow-lg transition-all duration-200 hover:opacity-95 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
-                                        style={{
-                                            background: footerBg,
-                                            color: footerColor,
-                                            fontSize: style?.footerButtonFontSize,
-                                        }}
+                                        aria-disabled={!agreedByItem[getItemKey(item)]}
+                                        className={`w-full rounded-xl py-3 px-4 text-sm sm:text-base font-bold border border-slate-300 bg-white text-black shadow-sm transition-all duration-200 flex items-center justify-center gap-2 ${
+                                            agreedByItem[getItemKey(item)]
+                                                ? "hover:bg-slate-50 active:scale-[0.98] cursor-pointer"
+                                                : "opacity-50 cursor-not-allowed"
+                                        }`}
                                     >
                                         <span>{footerText}</span>
                                         <span className="text-base font-black">→</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import DashboardQuickLinks from "@/components/common/dashboards/DashboardQuickLinks";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
@@ -448,7 +449,10 @@ export default function LeftSidebar() {
           </div>
         </Link>
 
-        {/* ── Quick Practice Hero Button ── */}
+        
+        {/* Dashboard quick links */}
+        {isOpened && <DashboardQuickLinks onNavigate={handleItemClick} />}
+{/* ── Quick Practice Hero Button ── */}
         {isOpened ? (
           <div className="px-1 py-1.5">
             <Link

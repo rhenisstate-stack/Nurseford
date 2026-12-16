@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import DashboardQuickLinks from "@/components/common/dashboards/DashboardQuickLinks";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -416,6 +417,9 @@ export default function LeftSidebar() {
           </div>
         </Link>
 
+
+        {/* Dashboard quick links */}
+        {isOpened && <DashboardQuickLinks onNavigate={handleItemClick} />}
 <Link href="/" onClick={handleItemClick}>
             <div
               onClick={handleItemClick}
