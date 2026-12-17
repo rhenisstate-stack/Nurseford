@@ -138,7 +138,7 @@ export async function GET(req: NextRequest) {
   const q = rawQ.trim();
   const currentPanel = searchParams.get("panel") || "rn-nursing";
 
-  if (!q || q.length < 2) {
+  if (!q) {
     return NextResponse.json({ query: q, total: 0, results: [] });
   }
 

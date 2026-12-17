@@ -146,7 +146,7 @@ export default function DashboardNavbarSearch() {
       }
 
       const trimmed = searchTerm.trim();
-      if (trimmed.length < 2) {
+      if (!trimmed) {
         setDynamicResults([]);
         setIsSearching(false);
         return;
@@ -189,7 +189,7 @@ export default function DashboardNavbarSearch() {
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
+    if (!trimmed) {
       setDynamicResults([]);
       setIsSearching(false);
       return;
