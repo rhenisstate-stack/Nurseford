@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import HomePage from "@/app/(web)/pages/home/home";
 import Tawkto from "@/app/(web)/includes/partials/Tawkto";
+import Whastapp from "@/app/(web)/includes/partials/Whastapp";
 import JsonLd, {
   buildFaqPageSchema,
   buildOrganizationSchema,
@@ -30,6 +31,7 @@ export default function HomePageRoot() {
       />
       <HomePage />
       <Tawkto />
+      <Whastapp />
     </>
   );
 }

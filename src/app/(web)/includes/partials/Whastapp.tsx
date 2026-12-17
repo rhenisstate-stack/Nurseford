@@ -1,14 +1,12 @@
 'use client';
 
-const WHATSAPP_NUMBER = '14242349779'; // country code + number, digits only
-const WHATSAPP_MESSAGE = 'Hello, I need help with my exam preparation.';
+const WHATSAPP_HREF =
+  'https://wa.me/14242349779?text=Hello%2C%20I%20need%20help%20with%20my%20exam%20preparation.';
 
 export default function Whastapp() {
-  const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
-
   return (
     <a
-      href={href}
+      href={WHATSAPP_HREF}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat on WhatsApp"
