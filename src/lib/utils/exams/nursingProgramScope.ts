@@ -240,16 +240,24 @@ export function isAllowedNursingExamSession(
   const course = (exam.courseName ?? "").trim();
   const seg = (exam.segment ?? "").toUpperCase().trim();
 
-  // Block any explicitly excluded program segments or names (e.g. NCLEX, ATI, HESI, CNA, GED)
-  for (const text of [title, subject, assessment, course, seg]) {
-    if (text) {
-      if (EXCLUDED_SEGMENTS.has(text.toUpperCase())) {
-        return {
-          allowed: false,
-          reason: "Access Restricted: This exam is outside the RN Nursing and LPN Nursing scope.",
-        };
-      }
-      if (EXCLUDED_NAME_RE.test(text)) {
+  const hasExplicitRouteScope =
+    scope === "rn-nursing" || scope === "lpn-nursing";
+
+  // Check primary exam/course identifiers first; only treat segment/assessmentName as
+  // hard exclusions when no explicit RN/LPN route scope is active (backend rows can
+  // carry placeholder tags like ATI_TEAS on generic exams).
+  for (const text of [title, subject, course]) {
+    if (text && (EXCLUDED_SEGMENTS.has(text.toUpperCase()) || EXCLUDED_NAME_RE.test(text))) {
+      return {
+        allowed: false,
+        reason: "Access Restricted: This exam is outside the RN Nursing and LPN Nursing scope.",
+      };
+    }
+  }
+
+  if (!hasExplicitRouteScope) {
+    for (const text of [assessment, seg]) {
+      if (text && (EXCLUDED_SEGMENTS.has(text.toUpperCase()) || EXCLUDED_NAME_RE.test(text))) {
         return {
           allowed: false,
           reason: "Access Restricted: This exam is outside the RN Nursing and LPN Nursing scope.",
