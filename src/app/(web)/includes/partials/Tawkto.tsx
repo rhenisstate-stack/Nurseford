@@ -1,355 +1,391 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import {
+  CheckCheck,
+  Clock,
+  ExternalLink,
   Headset,
+  Inbox,
   LogIn,
-  MessageCircleMore,
+  Mail,
+  MailOpen,
+  MessageSquarePlus,
   RefreshCw,
+  Search,
   Send,
+  Star,
   UserPlus,
   X,
 } from 'lucide-react';
 import { useCurrentSystemUser } from '@/lib/hooks/users/account/current/useCurrentSystemUser';
+import { useRelativeHeedMessage } from '@/lib/hooks/users/heed/relative/useRelativeHeedMessage';
 import {
-  fetchRelativeSupportMessages,
-  supportService,
-  type SupportMessageItem,
-} from '@/lib/services/auth/supportService';
+  HEED_STATUS_EVENT,
+  useUpdateHeedMessageStatus,
+} from '@/lib/hooks/users/heed/status/useUpdateHeedMessageStatus';
+import { submitSupportIssue, type ClientReadStatus } from '@/lib/services/auth/supportService';
+import { timeAgo } from '@/app/(web)/pages/heed/partials/heedFormat';
 import LoginModal from '@/app/(web)/auth/modals/Login';
 import RegisterModal from '@/app/(web)/auth/modals/Register';
 
-type ChatBubble = {
-  id: string;
-  from: 'user' | 'support';
-  text: string;
-  createdAt: string;
-  isTemp?: boolean;
-};
+type Filter = 'All' | ClientReadStatus;
 
-type SupportCollectionPayload =
-  | SupportMessageItem[]
-  | {
-      items?: SupportMessageItem[];
-      records?: SupportMessageItem[];
-      data?: SupportMessageItem[];
-    }
-  | null
-  | undefined;
+const FILTERS: { key: Filter; label: string; icon: React.ReactNode }[] = [
+  { key: 'All', label: 'All', icon: <Inbox className="h-3 w-3" /> },
+  { key: 'Unread', label: 'Unread', icon: <Mail className="h-3 w-3" /> },
+  { key: 'Later', label: 'Later', icon: <Clock className="h-3 w-3" /> },
+  { key: 'Starred', label: 'Starred', icon: <Star className="h-3 w-3" /> },
+];
 
-const POLL_MS = 7000;
+const CATEGORIES = [
+  'Exam or Technical Issue',
+  'Unable To Access Account',
+  'Payment / Billing Issue',
+  'Account Recovery Problem',
+  'Something Else',
+];
 
-function formatTime(value?: string) {
-  if (!value) return '';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-}
+const MIN_LENGTH = 10;
 
-function extractItems(raw: unknown): SupportMessageItem[] {
-  const payload = raw as SupportCollectionPayload;
-  if (!payload) return [];
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload.items)) return payload.items;
-  if (Array.isArray(payload.records)) return payload.records;
-  if (Array.isArray(payload.data)) return payload.data;
-  return [];
-}
-
-function mapToChat(items: SupportMessageItem[]): ChatBubble[] {
-  const bubbles: ChatBubble[] = [];
-
-  for (const item of items) {
-    const id = String(item.guidId || item.id || Math.random());
-    const userText = (item.message || '').trim();
-    const supportReply = (item.response || '').trim();
-
-    if (userText) {
-      bubbles.push({
-        id: `${id}-user`,
-        from: 'user',
-        text: userText,
-        createdAt: item.createdAt || new Date().toISOString(),
-      });
-    }
-
-    if (supportReply) {
-      bubbles.push({
-        id: `${id}-support`,
-        from: 'support',
-        text: supportReply,
-        createdAt:
-          item.respondedAt || item.updatedAt || item.createdAt || new Date().toISOString(),
-      });
-    }
-  }
-
-  return bubbles.sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-  );
-}
-
-function mergeServerAndLocal(serverBubbles: ChatBubble[], prevBubbles: ChatBubble[]): ChatBubble[] {
-  // Keep any temporary/optimistic bubbles that haven't appeared from the server yet
-  const pendingTemps = prevBubbles.filter((b) => {
-    if (!b.isTemp) return false;
-    const alreadyOnServer = serverBubbles.some(
-      (sb) => sb.from === 'user' && sb.text.trim() === b.text.trim()
-    );
-    return !alreadyOnServer;
-  });
-
-  return [...serverBubbles, ...pendingTemps].sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+function StatusBadge({ status }: { status?: string | null }) {
+  const classes =
+    status === 'Resolved'
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+      : status === 'Responded'
+      ? 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60'
+      : 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60';
+  return (
+    <span className={`whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[9px] font-bold ${classes}`}>
+      {status || 'Open'}
+    </span>
   );
 }
 
 export default function Tawkto() {
   const { user, authenticated, loading: authLoading } = useCurrentSystemUser();
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatBubble[]>([]);
-  const [text, setText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<Filter>('All');
+  const [searchInput, setSearchInput] = useState('');
+
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [composerText, setComposerText] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState('');
+  const [sendSuccess, setSendSuccess] = useState('');
   const [authModalStep, setAuthModalStep] = useState<'login' | 'register' | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
 
-  const loadMessages = useCallback(
-    async (silent = false) => {
-      if (!authenticated) return;
-      if (!silent) setIsLoading(true);
+  const { messages, setMessageSearch, isLoading, error, refetch } = useRelativeHeedMessage({
+    items: 60,
+    clientStatus: statusFilter === 'All' ? null : statusFilter,
+  });
 
-      try {
-        const result = await fetchRelativeSupportMessages({
-          dynamicItems: 100,
-        });
-
-        if (result?.error || result?.success === false) {
-          throw new Error(result.error ?? result.message ?? 'Unable to load messages.');
-        }
-
-        const list = extractItems(result?.data);
-        const serverBubbles = mapToChat(list);
-
-        setMessages((prev) => mergeServerAndLocal(serverBubbles, prev));
-        setError(null);
-      } catch (err) {
-        if (!silent) {
-          setError(err instanceof Error ? err.message : 'Unable to load messages.');
-        }
-      } finally {
-        if (!silent) setIsLoading(false);
-      }
-    },
-    [authenticated]
-  );
+  const { updateStatus, isUpdating } = useUpdateHeedMessageStatus();
 
   useEffect(() => {
-    if (authLoading || !authenticated) return;
-    void loadMessages();
-    const timer = window.setInterval(() => void loadMessages(true), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [authLoading, authenticated, loadMessages]);
+    const t = setTimeout(() => {
+      setMessageSearch(searchInput.trim());
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput, setMessageSearch]);
 
   useEffect(() => {
-    if (isOpen) {
-      endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!sendSuccess) return;
+    const t = setTimeout(() => setSendSuccess(''), 4000);
+    return () => clearTimeout(t);
+  }, [sendSuccess]);
+
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [composerText, isComposerOpen]);
+
+  const unreadMessages = messages.filter((m) => m.clientReadStatus === 'Unread' || !m.isRead);
+  const unreadIds = unreadMessages.map((m) => m.guidId).filter(Boolean);
+
+  const applyStatus = async (ids: string[], status: ClientReadStatus) => {
+    if (!ids.length) return;
+    await updateStatus(ids, status);
+    refetch();
+  };
+
+  const handleSendNewConversation = async () => {
+    setSendError('');
+    setSendSuccess('');
+
+    const clean = composerText.trim();
+    if (clean.length < MIN_LENGTH) {
+      setSendError(`Write at least ${MIN_LENGTH} characters (${clean.length}/${MIN_LENGTH})`);
+      return;
     }
-  }, [isOpen, messages.length]);
-
-  const sendMessage = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const cleanText = text.trim();
-    if (!cleanText || isSending) return;
 
     if (!authenticated || !user) {
       setAuthModalStep('login');
       return;
     }
 
-    setIsSending(true);
-    setError(null);
+    const rawPhone = user?.phoneNumber || '';
+    const userPhone = rawPhone
+      ? rawPhone.startsWith('+')
+        ? rawPhone
+        : '+' + rawPhone.replace(/\D/g, '')
+      : '+10000000000';
+
+    const email = user?.email || (user?.userName ? `${user.userName}@pubnurse.com` : 'support@pubnurse.com');
 
     try {
-      const result = await supportService('SupportMessage', 'Store', {
-        userGuidId: user.guidId,
-        email: user.email || '',
-        phone: user.phoneNumber || '',
-        category: 'Website Chat',
-        priority: 'Normal',
-        title: `Chat — ${user.userName || user.email || 'User'}`,
-        message: cleanText,
-        source: 'website_chat_widget',
+      setIsSending(true);
+      const result = await submitSupportIssue({
+        ...(user?.guidId ? { userGuidId: user.guidId } : {}),
+        email,
+        phone: userPhone,
+        category,
+        message: clean,
       });
 
       if (result?.error || result?.success === false) {
-        throw new Error(result.error ?? result.message ?? 'Unable to send message.');
+        throw new Error(result.error ?? result.message ?? 'Failed to send message ⚓');
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `temp-${Date.now()}`,
-          from: 'user',
-          text: cleanText,
-          createdAt: new Date().toISOString(),
-          isTemp: true,
-        },
-      ]);
-      setText('');
-      await loadMessages(true);
+      setComposerText('');
+      setSendSuccess('Message sent to PubNurse Support ✅');
+      setIsComposerOpen(false);
+      window.dispatchEvent(new CustomEvent(HEED_STATUS_EVENT));
+      refetch();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to send message.');
+      setSendError(err instanceof Error ? err.message : 'Failed to send message ⚓');
     } finally {
       setIsSending(false);
     }
   };
 
+  const onComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!isSending) handleSendNewConversation();
+    }
+  };
+
+  const actionIconBtn =
+    'flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 disabled:opacity-40 text-slate-600 dark:text-slate-300 shadow-2xs cursor-pointer';
+
   return (
     <div className="fixed bottom-6 right-6 z-50">
       {isOpen && (
         <div
-          className="absolute bottom-16 right-0 flex w-[calc(100vw-2rem)] max-w-[360px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-          style={{ height: 'min(500px, calc(100vh - 8rem))' }}
+          className="absolute bottom-16 right-0 flex w-[calc(100vw-2rem)] max-w-[460px] flex-col overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#1E293B] shadow-2xl"
+          style={{ height: 'min(650px, calc(100vh - 8rem))' }}
         >
-          {/* Header */}
-          <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
-            <MessageCircleMore className="h-5 w-5 shrink-0" />
-            <div className="flex-1">
-              <p className="text-sm font-bold">Support</p>
-              <p className="text-[11px] text-emerald-100">
-                {authenticated ? 'We usually reply soon' : 'Log in to chat'}
-              </p>
+          <div className="bg-white dark:bg-[#1E293B] border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between shrink-0 select-none">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-2xs">
+                <Headset className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-sm text-navy dark:text-white leading-tight">Support Messages</h3>
+                  {unreadIds.length > 0 ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 px-2 py-0.5 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse" />
+                      {unreadIds.length} new
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 px-2 py-0.5 rounded-full">
+                      All caught up
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-navy/55 dark:text-white/50 leading-tight">Clinical &amp; technical inquiries</p>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="rounded-full p-1 hover:bg-white/15"
-              aria-label="Close chat"
-            >
-              <X className="h-4 w-4" />
-            </button>
+
+            <div className="flex items-center gap-1 text-navy/60 dark:text-white/60">
+              <button type="button" onClick={() => refetch()} disabled={isLoading} className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-navy dark:hover:text-white transition cursor-pointer" title="Refresh messages">
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              </button>
+              <button type="button" onClick={() => setIsOpen(false)} className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-navy dark:hover:text-white transition cursor-pointer" title="Close" aria-label="Close">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {!authLoading && !authenticated ? (
             <div className="flex flex-1 flex-col items-center justify-center bg-[#e5ded8] px-6 text-center">
               <Headset className="h-10 w-10 text-emerald-700" />
-              <h2 className="mt-3 text-base font-bold text-slate-900">Chat with support</h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Log in or register to message our team.
-              </p>
+              <h2 className="mt-3 text-base font-bold text-slate-900">Message support</h2>
+              <p className="mt-1 text-xs text-slate-600">Log in or register to send a message to our team.</p>
               <div className="mt-4 flex w-full flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAuthModalStep('login')}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#075e54] py-2.5 text-sm font-bold text-white"
-                >
+                <button type="button" onClick={() => setAuthModalStep('login')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#075e54] py-2.5 text-sm font-bold text-white">
                   <LogIn className="h-4 w-4" /> Login
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthModalStep('register')}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-700/30 bg-white py-2.5 text-sm font-bold text-emerald-800"
-                >
+                <button type="button" onClick={() => setAuthModalStep('register')} className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-700/30 bg-white py-2.5 text-sm font-bold text-emerald-800">
                   <UserPlus className="h-4 w-4" /> Register
                 </button>
               </div>
             </div>
           ) : (
             <>
-              {error && (
-                <div className="bg-rose-50 px-3 py-1.5 text-xs text-rose-700">{error}</div>
-              )}
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-3 scrollbar-thin bg-slate-50/70 dark:bg-[#0F172A]">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/80 p-0.5">
+                      {FILTERS.map((f) => (
+                        <button key={f.key} type="button" onClick={() => setStatusFilter(f.key)} className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition cursor-pointer ${statusFilter === f.key ? 'bg-white dark:bg-[#1E293B] text-navy dark:text-white shadow-2xs' : 'text-navy/60 dark:text-white/60 hover:text-navy dark:hover:text-white'}`}>
+                          {f.icon}
+                          <span>{f.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {unreadIds.length > 0 && (
+                      <button type="button" onClick={() => applyStatus(unreadIds, 'Read')} disabled={isUpdating} className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-navy/80 dark:text-white/80 shadow-2xs transition hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer">
+                        <CheckCheck className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+                        <span>Mark all read</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-navy/40 dark:text-white/40" />
+                    <input type="text" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search conversations..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16233B] pl-8 pr-3 py-1.5 text-xs text-navy dark:text-white placeholder:text-navy/40 dark:placeholder:text-white/40 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition" />
+                  </div>
+                </div>
 
-              {/* Messages */}
-              <div className="flex-1 overflow-y-auto bg-[#e5ded8] px-3 py-4">
-                {isLoading ? (
-                  <p className="text-center text-xs text-slate-600">Loading messages...</p>
-                ) : messages.length === 0 ? (
-                  <p className="mt-16 text-center text-xs text-slate-600">
-                    No messages yet. Say hello below!
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {messages.map((msg) => {
-                      const isUser = msg.from === 'user';
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
-                        >
-                          <div
-                            className={`max-w-[82%] rounded-xl px-3 py-2 text-sm shadow-sm ${
-                              isUser
-                                ? 'rounded-br-none bg-[#dcf8c6] text-slate-900'
-                                : 'rounded-bl-none bg-white text-slate-900'
-                            }`}
-                          >
-                            <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-                            <span className="mt-1 block text-right text-[10px] text-slate-500">
-                              {formatTime(msg.createdAt)}
-                            </span>
-                          </div>
+                <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#16233B] p-2.5 shadow-2xs">
+                  {!isComposerOpen ? (
+                    <button type="button" onClick={() => setIsComposerOpen(true)} className="group flex w-full items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 p-2 text-xs font-semibold text-navy/80 dark:text-white/80 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/60 dark:border-slate-700/60 transition cursor-pointer">
+                      <div className="flex items-center gap-2">
+                        <MessageSquarePlus className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        <span>Start A New Conversation</span>
+                      </div>
+                      <span className="text-[10px] font-bold rounded-md bg-white dark:bg-slate-700 px-2 py-0.5 shadow-2xs border border-slate-200/80 dark:border-slate-600 text-blue-600 dark:text-blue-300">+ New</span>
+                    </button>
+                  ) : (
+                    <div className="space-y-2.5 animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold text-navy dark:text-white">
+                          <MessageSquarePlus className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                          <span>New Message To Support</span>
+                        </h4>
+                        <button type="button" onClick={() => setIsComposerOpen(false)} className="p-1 rounded-md text-navy/40 dark:text-white/40 hover:text-navy dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Cancel">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {CATEGORIES.map((c) => (
+                          <button key={c} type="button" onClick={() => setCategory(c)} className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${category === c ? 'bg-blue-600 text-white shadow-2xs' : 'bg-slate-100 dark:bg-slate-800 text-navy/70 dark:text-white/70 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>
+                            {c}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-end gap-2 pt-1">
+                        <textarea ref={areaRef} rows={2} value={composerText} onChange={(e) => setComposerText(e.target.value)} onKeyDown={onComposerKeyDown} placeholder="Type your inquiry here..." className="flex-1 resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/60 px-3 py-2 text-xs outline-none transition focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-1 focus:ring-blue-500/20 text-navy dark:text-white placeholder:text-navy/40 dark:placeholder:text-white/40" />
+                        <button type="button" onClick={handleSendNewConversation} disabled={isSending || composerText.trim().length === 0} aria-label="Send" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-2xs transition active:scale-95 disabled:opacity-40 cursor-pointer">
+                          <Send className={`h-4 w-4 ${isSending ? 'animate-pulse' : ''}`} />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between px-1 text-[10px]">
+                        <span className="text-navy/45 dark:text-white/40">Enter to send · Shift+Enter for newline</span>
+                        {sendError ? <span className="font-semibold text-red-500">{sendError}</span> : sendSuccess ? <span className="font-semibold text-emerald-600 dark:text-emerald-400">{sendSuccess}</span> : <span className="text-navy/45 dark:text-white/40">{composerText.trim().length} chars</span>}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {error && <div className="rounded-xl border border-red-500/30 bg-red-50 dark:bg-red-950/40 p-2.5 text-xs text-red-600 dark:text-red-300">{error}</div>}
+
+                {isLoading && messages.length === 0 && (
+                  <div className="space-y-2">
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="flex animate-pulse items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-white dark:bg-white/5">
+                        <div className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-700" />
+                        <div className="flex-1 space-y-1.5">
+                          <div className="h-3 w-1/3 rounded bg-slate-200 dark:bg-slate-700" />
+                          <div className="h-2.5 w-2/3 rounded bg-slate-200 dark:bg-slate-700" />
                         </div>
-                      );
-                    })}
-                    <div ref={endRef} />
+                      </div>
+                    ))}
                   </div>
                 )}
+
+                {!isLoading && messages.length === 0 && (
+                  <div className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-8 text-center bg-white dark:bg-[#16233B] shadow-2xs">
+                    <Inbox className="h-7 w-7 text-navy/40 dark:text-white/40" />
+                    <p className="text-xs font-bold text-navy dark:text-white">{statusFilter === 'All' ? 'No conversations yet' : `No ${statusFilter.toLowerCase()} messages`}</p>
+                    <p className="text-[11px] text-navy/55 dark:text-white/50">Start a conversation above and our team will get back to you.</p>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {messages.map((m) => {
+                    const isUnread = m.clientReadStatus === 'Unread' || !m.isRead;
+                    const isStarred = m.clientReadStatus === 'Starred';
+                    const isLater = m.clientReadStatus === 'Later';
+                    return (
+                      <div key={m.guidId || m.id} className={`group relative flex items-start gap-2.5 overflow-hidden rounded-xl border p-2.5 transition duration-150 hover:shadow-xs ${isUnread ? 'border-blue-300/80 dark:border-blue-700/60 bg-blue-50/[0.2] dark:bg-blue-950/15' : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#16233B] hover:border-slate-300 dark:hover:border-slate-700'}`}>
+                        {isUnread && <span className="absolute inset-y-0 left-0 w-1 bg-blue-600 dark:bg-blue-400" />}
+                        <Link href={`/pages/heed/current?id=${m.guidId}`} onClick={() => setIsOpen(false)} className="relative shrink-0 mt-0.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/50 text-xs font-bold shadow-2xs">
+                            {m.response ? <Headset className="h-4 w-4 text-blue-600 dark:text-blue-400" /> : <span>{(m.title?.[0] ?? 'S').toUpperCase()}</span>}
+                          </div>
+                          {isUnread && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full border border-white dark:border-slate-900 bg-blue-600" />}
+                        </Link>
+                        <Link href={`/pages/heed/current?id=${m.guidId}`} onClick={() => setIsOpen(false)} className="min-w-0 flex-1 cursor-pointer">
+                          <div className="flex items-center gap-1.5">
+                            <h5 className={`truncate text-xs ${isUnread ? 'font-bold text-navy dark:text-white' : 'font-semibold text-navy/85 dark:text-white/85'}`}>{m.title || 'Support Conversation'}</h5>
+                            {isStarred && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500" />}
+                            {isLater && <Clock className="h-3 w-3 shrink-0 text-orange-500" />}
+                            <span className={`ml-auto shrink-0 text-[10px] ${isUnread ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-navy/40 dark:text-white/40'}`}>{timeAgo(m.respondedAt ?? m.updatedAt ?? m.createdAt)}</span>
+                          </div>
+                          <p className={`mt-0.5 line-clamp-2 text-[11px] leading-snug ${isUnread ? 'text-navy/90 dark:text-white/90' : 'text-navy/60 dark:text-white/60'}`}>
+                            {m.response ? (<><span className="font-semibold text-blue-600 dark:text-blue-400">Support: </span>{m.response}</>) : m.message}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <StatusBadge status={m.status} />
+                            <span className="rounded-md border border-slate-200/70 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-semibold text-navy/70 dark:text-white/70">{m.category || 'General'}</span>
+                          </div>
+                        </Link>
+                        <div className="flex shrink-0 flex-col items-center gap-1">
+                          <button type="button" onClick={() => applyStatus([m.guidId], isStarred ? 'Read' : 'Starred')} disabled={isUpdating} title={isStarred ? 'Remove star' : 'Star'} className={actionIconBtn}>
+                            <Star className={`h-3.5 w-3.5 ${isStarred ? 'fill-amber-400 text-amber-500' : ''}`} />
+                          </button>
+                          <button type="button" onClick={() => applyStatus([m.guidId], isLater ? 'Read' : 'Later')} disabled={isUpdating} title={isLater ? 'Remove from later' : 'Mark for later'} className={actionIconBtn}>
+                            <Clock className={`h-3.5 w-3.5 ${isLater ? 'text-orange-500' : ''}`} />
+                          </button>
+                          <button type="button" onClick={() => applyStatus([m.guidId], isUnread ? 'Read' : 'Unread')} disabled={isUpdating} title={isUnread ? 'Mark as read' : 'Mark as unread'} className={actionIconBtn}>
+                            {isUnread ? <MailOpen className="h-3.5 w-3.5" /> : <Mail className="h-3.5 w-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Input */}
-              <form
-                onSubmit={sendMessage}
-                className="flex items-center gap-2 border-t bg-slate-50 px-3 py-2.5"
-              >
-                <input
-                  type="text"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="Type a message..."
-                  className="flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm outline-none focus:border-emerald-600"
-                />
-                <button
-                  type="submit"
-                  disabled={isSending || !text.trim()}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#075e54] text-white disabled:opacity-50"
-                >
-                  {isSending ? (
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
-                </button>
-              </form>
+              <div className="px-4 py-2.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-[#16233B] flex items-center justify-between gap-2 shrink-0 text-xs">
+                <span className="text-[11px] font-medium text-navy/55 dark:text-white/50">{messages.length} conversation{messages.length === 1 ? '' : 's'}</span>
+                <Link href="/pages/heed/relative" onClick={() => setIsOpen(false)} className="py-1 px-3 rounded-lg bg-[#0A2540] hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold text-xs transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
+                  <span>Open Full Inbox</span>
+                  <ExternalLink className="w-3 h-3 opacity-80" />
+                </Link>
+              </div>
             </>
           )}
         </div>
       )}
 
-      {/* Launcher Button */}
-      <button
-        type="button"
-        onClick={() => setIsOpen((v) => !v)}
-        aria-label="Support Chat"
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-teal-700 text-white shadow-xl hover:bg-teal-600"
-      >
+      <button type="button" onClick={() => setIsOpen((v) => !v)} aria-label="Support messages" className="flex h-14 w-14 items-center justify-center rounded-full bg-teal-700 text-white shadow-xl hover:bg-teal-600">
         {isOpen ? <X className="h-6 w-6" /> : <Headset className="h-6 w-6" />}
       </button>
 
-      <LoginModal
-        isOpen={authModalStep === 'login'}
-        onClose={() => setAuthModalStep(null)}
-        onSwitchToRegister={() => setAuthModalStep('register')}
-        redirectPath="/"
-      />
-      <RegisterModal
-        isOpen={authModalStep === 'register'}
-        onClose={() => setAuthModalStep(null)}
-        onSwitchToLogin={() => setAuthModalStep('login')}
-      />
+      {authModalStep === 'login' && <LoginModal onClose={() => setAuthModalStep(null)} onSwitchToRegister={() => setAuthModalStep('register')} />}
+      {authModalStep === 'register' && <RegisterModal onClose={() => setAuthModalStep(null)} onSwitchToLogin={() => setAuthModalStep('login')} />}
     </div>
   );
 }

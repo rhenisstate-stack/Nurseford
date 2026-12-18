@@ -789,7 +789,7 @@ export default function SubjectsCatalogView() {
           ────────────────────────────────────────────────────────────────────────────────── */}
           {!isLoading && !error && (
             <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 mb-3.5 sm:mb-4">
-              {/* Left: Active Track Title & Count & Programme Dropdown */}
+              {/* Left: Active Track Title & Count */}
               <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 flex-nowrap min-w-0 py-0.5">
                 {activeTrack === "rn" && (
                   <>
@@ -813,18 +813,6 @@ export default function SubjectsCatalogView() {
                     </span>
                   </>
                 )}
-
-                {/* Programme Dropdown right beside the subject count */}
-                <div className="shrink-0 ml-0.5">
-                  <CoursesNavbarFilters
-                    activeTrack={activeTrack}
-                    hideCourse
-                    hideSchool
-                    hideYear
-                    hideSeason
-                    compact
-                  />
-                </div>
               </div>
 
               {/* Right: Track Toggle Buttons */}

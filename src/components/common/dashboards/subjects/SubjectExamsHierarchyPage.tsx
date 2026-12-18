@@ -7,7 +7,7 @@ import { useFlexPageClasp } from "@/lib/contexts/panel/layout/utils/FlexPageClas
 import { strataService } from "@/lib/services/nexus/strata/strataService";
 import { renderSystemSessionHeaders } from "@/lib/services/partial/helper/systemSessionHeaders";
 import { useNominalStrataExams, type StrataItem } from "@/lib/hooks/nexus/strata/assessment/learning/exams/nominal/useNominalStrataExams";
-import { ArrowLeft, BookOpen, Calendar, Check, ChevronLeft, ChevronRight, FileQuestion, Flame, GraduationCap, Loader2, Lock, Play, RefreshCw, School, Search, Sun, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Calendar, Check, ChevronLeft, ChevronRight, FileQuestion, Flame, Loader2, Lock, Play, RefreshCw, School, Search, Sun, X } from "lucide-react";
 import { useRelativeStrataPrograms } from "@/lib/hooks/nexus/strata/learning/programs/relative/useRelativeStrataPrograms";
 import { NclexCustomTestPopup } from "@/components/common/dashboards/nclex/NclexDashboardSections";
 import { useRelativeStrataAssessmentResults } from "@/lib/hooks/nexus/strata/assessment/results/relative/useRelativeStrataAssessmentResults";
@@ -1764,24 +1764,6 @@ useEffect(() => {
 
         {/* Filter Toolbar (Pill style matching subjects catalog) */}
         <div className="flex items-center gap-2 flex-wrap mb-2">
-          {/* Programme Filter */}
-          <div className="relative inline-flex items-center">
-            <GraduationCap className="w-3.5 h-3.5 absolute left-2.5 text-slate-400 pointer-events-none" />
-            <select
-              value={selectedProgramValue}
-              onChange={(e) => handleProgramChange(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer appearance-none focus:outline-none max-w-[140px] sm:max-w-[160px] truncate shadow-2xs"
-              title="Programme"
-            >
-              <option value="all">Programme</option>
-              {availableProgramOptions.map((prog) => (
-                <option key={prog} value={prog}>
-                  {prog}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {/* Course Toggle Buttons */}
           {courseToggles.length > 0 && (
             <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 shadow-2xs gap-0.5">

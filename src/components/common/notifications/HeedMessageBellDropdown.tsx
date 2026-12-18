@@ -90,7 +90,6 @@ export default function HeedMessageBellDropdown({
   const [sendSuccess, setSendSuccess] = useState("");
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const hoverTimer = useRef<NodeJS.Timeout | null>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
   // Hook for messages
@@ -149,16 +148,7 @@ export default function HeedMessageBellDropdown({
     };
   }, []);
 
-  // Hover to open (optional smooth entry), but NO mouseLeave auto-close!
-  const handleMouseEnter = () => {
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => {
-      setIsOpen(true);
-    }, 150);
-  };
-
   const handleToggleClick = () => {
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
     setIsOpen((prev) => !prev);
   };
 
@@ -242,7 +232,6 @@ export default function HeedMessageBellDropdown({
     <div
       ref={containerRef}
       className="relative inline-block"
-      onMouseEnter={handleMouseEnter}
     >
       {/* Bell Trigger Button */}
       <button
@@ -338,6 +327,95 @@ export default function HeedMessageBellDropdown({
 
           {/* Scrollable Container with All Components */}
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3 scrollbar-thin bg-slate-50/70 dark:bg-[#0F172A]">
+            {/* 2. Filters & Search Bar */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                {/* Status Filter Pills */}
+                <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/80 p-0.5">
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setStatusFilter(f.key)}
+                      className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition cursor-pointer ${
+                        statusFilter === f.key
+                          ? "bg-white dark:bg-[#1E293B] text-navy dark:text-white shadow-2xs"
+                          : "text-navy/60 dark:text-white/60 hover:text-navy dark:hover:text-white"
+                      }`}
+                    >
+                      {f.icon}
+                      <span>{f.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Mark All Read Button */}
+                {unreadIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => applyStatus(unreadIds, "Read")}
+                    disabled={isUpdating}
+                    className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-navy/80 dark:text-white/80 shadow-2xs transition hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    <CheckCheck className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+                    <span>Mark all read</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Search input */}
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-navy/40 dark:text-white/40" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search conversations..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16233B] pl-8 pr-3 py-1.5 text-xs text-navy dark:text-white placeholder:text-navy/40 dark:placeholder:text-white/40 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition"
+                />
+              </div>
+            </div>
+
+            {/* Error banner */}
+            {error && (
+              <div className="rounded-xl border border-red-500/30 bg-red-50 dark:bg-red-950/40 p-2.5 text-xs text-red-600 dark:text-red-300">
+                {error}
+              </div>
+            )}
+
+            {/* Skeletons on loading */}
+            {isLoading && messages.length === 0 && (
+              <div className="space-y-2">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="flex animate-pulse items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-white dark:bg-white/5"
+                  >
+                    <div className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-700" />
+                    <div className="flex-1 space-y-1.5">
+                      <div className="h-3 w-1/3 rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="h-2.5 w-2/3 rounded bg-slate-200 dark:bg-slate-700" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Empty State */}
+            {!isLoading && messages.length === 0 && (
+              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-8 text-center bg-white dark:bg-[#16233B] shadow-2xs">
+                <Inbox className="h-7 w-7 text-navy/40 dark:text-white/40" />
+                <p className="text-xs font-bold text-navy dark:text-white">
+                  {statusFilter === "All"
+                    ? "No conversations yet"
+                    : `No ${statusFilter.toLowerCase()} messages`}
+                </p>
+                <p className="text-[11px] text-navy/55 dark:text-white/50">
+                  Start a conversation above and our team will get back to you.
+                </p>
+              </div>
+            )}
+
             {/* 1. Start New Conversation / Composer Box */}
             <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#16233B] p-2.5 shadow-2xs">
               {!isComposerOpen ? (
@@ -429,94 +507,6 @@ export default function HeedMessageBellDropdown({
               )}
             </div>
 
-            {/* 2. Filters & Search Bar */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                {/* Status Filter Pills */}
-                <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/80 p-0.5">
-                  {FILTERS.map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setStatusFilter(f.key)}
-                      className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition cursor-pointer ${
-                        statusFilter === f.key
-                          ? "bg-white dark:bg-[#1E293B] text-navy dark:text-white shadow-2xs"
-                          : "text-navy/60 dark:text-white/60 hover:text-navy dark:hover:text-white"
-                      }`}
-                    >
-                      {f.icon}
-                      <span>{f.label}</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Mark All Read Button */}
-                {unreadIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => applyStatus(unreadIds, "Read")}
-                    disabled={isUpdating}
-                    className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-navy/80 dark:text-white/80 shadow-2xs transition hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
-                  >
-                    <CheckCheck className="h-3 w-3 text-blue-600 dark:text-blue-400" />
-                    <span>Mark all read</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Search input */}
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-navy/40 dark:text-white/40" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search conversations..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16233B] pl-8 pr-3 py-1.5 text-xs text-navy dark:text-white placeholder:text-navy/40 dark:placeholder:text-white/40 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition"
-                />
-              </div>
-            </div>
-
-            {/* Error banner */}
-            {error && (
-              <div className="rounded-xl border border-red-500/30 bg-red-50 dark:bg-red-950/40 p-2.5 text-xs text-red-600 dark:text-red-300">
-                {error}
-              </div>
-            )}
-
-            {/* Skeletons on loading */}
-            {isLoading && messages.length === 0 && (
-              <div className="space-y-2">
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="flex animate-pulse items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-white dark:bg-white/5"
-                  >
-                    <div className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-700" />
-                    <div className="flex-1 space-y-1.5">
-                      <div className="h-3 w-1/3 rounded bg-slate-200 dark:bg-slate-700" />
-                      <div className="h-2.5 w-2/3 rounded bg-slate-200 dark:bg-slate-700" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Empty State */}
-            {!isLoading && messages.length === 0 && (
-              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-8 text-center bg-white dark:bg-[#16233B] shadow-2xs">
-                <Inbox className="h-7 w-7 text-navy/40 dark:text-white/40" />
-                <p className="text-xs font-bold text-navy dark:text-white">
-                  {statusFilter === "All"
-                    ? "No conversations yet"
-                    : `No ${statusFilter.toLowerCase()} messages`}
-                </p>
-                <p className="text-[11px] text-navy/55 dark:text-white/50">
-                  Start a conversation above and our team will get back to you.
-                </p>
-              </div>
-            )}
 
             {/* 3. Conversation Cards List */}
             <div className="space-y-2">
