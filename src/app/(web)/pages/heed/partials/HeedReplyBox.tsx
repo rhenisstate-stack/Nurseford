@@ -7,14 +7,25 @@ import {
   type SupportMessageItem,
 } from "@/lib/services/auth/supportService";
 import { useCurrentSystemUser } from "@/lib/hooks/users/account/current/useCurrentSystemUser";
+import { HEED_STATUS_EVENT } from "@/lib/hooks/users/heed/status/useUpdateHeedMessageStatus";
 
-const CATEGORIES = [
-  "Unable To Access Account",
-  "Account Recovery Problem",
-  "Payment / Billing Issue",
-  "Exam or Technical Issue",
-  "Something Else",
+type SupportPreset = {
+  label: string;
+  topic: string;
+  template: string;
+};
+
+const PRESETS: SupportPreset[] = [
+  { label: "Exam or Technical Issue", topic: "Exam or Technical Issue", template: "Hi support, I'm running into a technical issue with an exam or practice test: " },
+  { label: "Unable To Access Account", topic: "Unable To Access Account", template: "Hi support, I'm having trouble accessing my PubNurse account. Here is what happens when I try to log in: " },
+  { label: "Payment / Billing Issue", topic: "Payment / Billing Issue", template: "Hi support, I have a question about a payment or billing issue: " },
+  { label: "Account Recovery Problem", topic: "Account Recovery Problem", template: "Hi support, I need help recovering my account. The issue I'm facing is: " },
+  { label: "Something Else", topic: "General Inquiry", template: "" },
 ];
+
+const DEFAULT_PLACEHOLDER = "Tell us what you need assistance with . . .";
+const SOMETHING_ELSE_PLACEHOLDER = "Describe what you need help with, and our support team will get back to you...";
+const REPLY_PLACEHOLDER = "Type a reply . . .";
 
 const MIN_LENGTH = 10;
 
@@ -27,9 +38,9 @@ export default function HeedReplyBox({
 }) {
   const { user } = useCurrentSystemUser();
 
-  const [open, setOpen] = useState(!!parent);
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [selectedTopic, setSelectedTopic] = useState<string>(PRESETS[0].topic);
   const [text, setText] = useState("");
+  const [placeholder, setPlaceholder] = useState(parent ? REPLY_PLACEHOLDER : DEFAULT_PLACEHOLDER);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -41,7 +52,7 @@ export default function HeedReplyBox({
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [text, open]);
+  }, [text]);
 
   useEffect(() => {
     if (!success) return;
@@ -59,9 +70,12 @@ export default function HeedReplyBox({
       return;
     }
 
-    const rawPhone = user?.phones?.find((p) => p.isPrimary)?.phoneNumber;
+    const rawPhone =
+      (user as any)?.phoneNumber || user?.phones?.find((p) => p.isPrimary)?.phoneNumber || "";
     const userPhone = rawPhone
-      ? rawPhone.startsWith("+") ? rawPhone : "+" + rawPhone.replace(/\D/g, "")
+      ? rawPhone.startsWith("+")
+        ? rawPhone
+        : "+" + rawPhone.replace(/\D/g, "")
       : "";
 
     const email = parent?.email || user?.email || "";
@@ -83,7 +97,7 @@ export default function HeedReplyBox({
         ...(user ? { userGuidId: user.guidId } : {}),
         email,
         phone,
-        category: parent?.category ?? category,
+        category: parent?.category ?? (selectedTopic || "General Inquiry"),
         message: body,
       });
 
@@ -92,7 +106,10 @@ export default function HeedReplyBox({
       }
 
       setText("");
+      setSelectedTopic("");
+      setPlaceholder(parent ? REPLY_PLACEHOLDER : DEFAULT_PLACEHOLDER);
       setSuccess("Sent ✅");
+      window.dispatchEvent(new CustomEvent(HEED_STATUS_EVENT));
       onSent?.(clean, new Date().toISOString());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send message ⚓");
@@ -101,39 +118,28 @@ export default function HeedReplyBox({
     }
   };
 
+  const handlePresetClick = (preset: SupportPreset) => {
+    setSelectedTopic(preset.topic);
+    setText(preset.template);
+    setPlaceholder(preset.label === "Something Else" ? SOMETHING_ELSE_PLACEHOLDER : (parent ? REPLY_PLACEHOLDER : DEFAULT_PLACEHOLDER));
+    setError("");
+    requestAnimationFrame(() => {
+      const el = areaRef.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+      el.focus();
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (!isSending) handleSend();
     }
   };
-
-  // ── Collapsed "new message" button (list page) ──
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-4 text-left shadow-xs transition-all duration-200 hover:border-blue-400 hover:shadow-md dark:hover:border-blue-500/50"
-      >
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform shadow-2xs">
-            <MessageSquarePlus className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="block text-sm font-bold text-navy dark:text-white">
-              Start A New Conversation
-            </span>
-            <span className="block text-xs text-navy/55 dark:text-white/50">
-              Need assistance with practice exams, account access, or technical support?
-            </span>
-          </div>
-        </div>
-        <span className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#0A2540] hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors">
-          New Message
-        </span>
-      </button>
-    );
-  }
 
   const composer = (
     <>
@@ -144,14 +150,15 @@ export default function HeedReplyBox({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={parent ? "Type a reply . . ." : "Tell us what you need assistance with . . ."}
+          placeholder={placeholder}
           className="max-h-40 flex-1 resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 px-4 py-2.5 text-sm text-navy dark:text-white placeholder:text-navy/40 dark:placeholder:text-white/40 outline-none transition focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-500/20"
         />
         <button
+          type="button"
           onClick={handleSend}
           disabled={isSending || text.trim().length === 0}
           aria-label="Send"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-2xs transition hover:bg-blue-700 active:scale-95 disabled:opacity-40 disabled:hover:scale-100"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-2xs transition hover:bg-blue-700 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 cursor-pointer"
         >
           <Send className={`h-4 w-4 ${isSending ? "animate-pulse" : ""}`} />
         </button>
@@ -181,27 +188,21 @@ export default function HeedReplyBox({
           <MessageSquarePlus className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           New Message To Support
         </h2>
-        <button
-          onClick={() => setOpen(false)}
-          aria-label="Close"
-          className="rounded-lg p-1.5 text-navy/50 dark:text-white/50 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-navy dark:hover:text-white transition-colors"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {CATEGORIES.map((c) => (
+        {PRESETS.map((preset) => (
           <button
-            key={c}
-            onClick={() => setCategory(c)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              category === c
-                ? "bg-blue-600 text-white shadow-2xs"
-                : "bg-slate-100 dark:bg-slate-800/80 text-navy/70 dark:text-white/70 hover:bg-slate-200/80 dark:hover:bg-slate-700"
+            key={preset.label}
+            type="button"
+            onClick={() => handlePresetClick(preset)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer active:scale-[0.98] ${
+              selectedTopic === preset.topic
+                ? "bg-blue-600 text-white shadow-2xs hover:bg-blue-700"
+                : "bg-slate-100 dark:bg-slate-800/80 text-navy/70 dark:text-white/70 hover:bg-slate-200/80 dark:hover:bg-slate-700 active:bg-slate-300 dark:active:bg-slate-600"
             }`}
           >
-            {c}
+            {preset.label}
           </button>
         ))}
       </div>

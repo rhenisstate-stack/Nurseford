@@ -10,7 +10,7 @@ import { useRelativeHeedMessage } from "@/lib/hooks/users/heed/relative/useRelat
 import { useUpdateHeedMessageStatus } from "@/lib/hooks/users/heed/status/useUpdateHeedMessageStatus";
 import type { ClientReadStatus } from "@/lib/services/auth/supportService";
 import HeedReplyBox from "../partials/HeedReplyBox";
-import { categoryTone, timeAgo } from "../partials/heedFormat";
+import { timeAgo } from "../partials/heedFormat";
 
 const DEFAULT_PER_PAGE = 10;
 
@@ -54,6 +54,7 @@ export default function RelativeHeedMessagesPage() {
   const { messages, setMessageSearch, isLoading, error, refetch } = useRelativeHeedMessage({
     items: 100,
     clientStatus: statusFilter === "All" ? null : statusFilter,
+    pollMs: 7000,
   });
   const { updateStatus, isUpdating, error: updateError } = useUpdateHeedMessageStatus();
 
