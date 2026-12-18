@@ -6,16 +6,6 @@ import { PhoneCall, Mail, Headphones, Clock, Sparkles } from "lucide-react";
 
 const contactMethods = [
   {
-    icon: PhoneCall,
-    iconColor: "text-teal-600 dark:text-[#2FD9C4]",
-    iconBg: "bg-teal-500/10 dark:bg-teal-500/15 border-teal-500/30",
-    title: "Call Direct Support",
-    subtitle: "Speak with an advisor",
-    details: [
-      { type: "tel" as const, value: "+1 (870) 259-6083", href: "tel:+18702596083" },
-    ],
-  },
-  {
     icon: Mail,
     iconColor: "text-blue-600 dark:text-blue-400",
     iconBg: "bg-blue-500/10 dark:bg-blue-500/15 border-blue-500/30",
@@ -58,13 +48,13 @@ export default function ContactUs() {
         </div>
 
         {/* Contact info cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-5xl mx-auto mb-6 sm:mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto mb-6 sm:mb-8 items-stretch">
           {contactMethods.map((method) => {
             const Icon = method.icon;
             return (
               <article
                 key={method.title}
-                className="rounded-2xl border-2 border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1E293B] p-5 sm:p-6 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+                className="h-full rounded-2xl border-2 border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1E293B] p-5 sm:p-6 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
               >
                 <div>
                   <div className="flex items-center gap-3 mb-3">

@@ -11,11 +11,6 @@ const contactChannels = [
     href: 'mailto:support@pubnurse.com',
   },
   {
-    label: 'Phone',
-    value: '+1 (870) 259-6083',
-    href: 'tel:+18702596083',
-  },
-  {
     label: 'Response Time',
     value: 'Within 24 hours',
   },
